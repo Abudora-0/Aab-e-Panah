@@ -161,7 +161,7 @@ async function fillCampSelect(selectElement) {
         return;
     }
     selectElement.value = oldValue;
-    if (selectElement.value !== oldValue) {
+    if (selectElement.selectedIndex === -1) {
         selectElement.value = camps[0].camp_id;
     }
 }
@@ -243,8 +243,15 @@ async function findCamp(url) {
             showMessage(findMessage, data.error, true);
             return;
         }
-        showMessage(findMessage, data.name + " has " + data.free_space
-            + " free places", false);
+        let freeSpaceLabel = " free places";
+        if (data.free_space === 1) {
+            freeSpaceLabel = " free place";
+        }
+        showMessage(
+            findMessage,
+            data.name + " has " + data.free_space + freeSpaceLabel,
+            false
+        );
     } catch (error) {
         showMessage(findMessage, "Could not find camp", true);
     }
