@@ -1,21 +1,194 @@
 DELETE FROM supply_batches;
 DELETE FROM aid_requests;
 DELETE FROM camps;
+DELETE FROM areas WHERE level = 'UNION_COUNCIL';
+DELETE FROM areas WHERE level = 'TEHSIL';
+DELETE FROM areas WHERE level = 'DISTRICT';
+DELETE FROM areas WHERE level = 'PROVINCE';
+DELETE FROM areas WHERE level = 'COUNTRY';
 
-INSERT INTO camps (name, district, capacity) VALUES
-('Dadu Relief Camp', 'Dadu', 500);
+-- This area tree is sample data.
+INSERT INTO areas (name, level, parent_id) VALUES
+('Pakistan', 'COUNTRY', NULL);
 
-INSERT INTO camps (name, district, capacity) VALUES
-('Jacobabad Safe Shelter', 'Jacobabad', 350);
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Khyber Pakhtunkhwa', 'PROVINCE', area_id
+FROM areas WHERE name = 'Pakistan' AND level = 'COUNTRY';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Punjab', 'PROVINCE', area_id
+FROM areas WHERE name = 'Pakistan' AND level = 'COUNTRY';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Sindh', 'PROVINCE', area_id
+FROM areas WHERE name = 'Pakistan' AND level = 'COUNTRY';
 
-INSERT INTO camps (name, district, capacity) VALUES
-('Nowshera Community Camp', 'Nowshera', 700);
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Charsadda', 'DISTRICT', area_id
+FROM areas WHERE name = 'Khyber Pakhtunkhwa' AND level = 'PROVINCE';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Nowshera', 'DISTRICT', area_id
+FROM areas WHERE name = 'Khyber Pakhtunkhwa' AND level = 'PROVINCE';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Rajanpur', 'DISTRICT', area_id
+FROM areas WHERE name = 'Punjab' AND level = 'PROVINCE';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jacobabad', 'DISTRICT', area_id
+FROM areas WHERE name = 'Sindh' AND level = 'PROVINCE';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Dadu', 'DISTRICT', area_id
+FROM areas WHERE name = 'Sindh' AND level = 'PROVINCE';
 
-INSERT INTO camps (name, district, capacity) VALUES
-('Rajanpur Flood Relief Camp', 'Rajanpur', 250);
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Charsadda', 'TEHSIL', area_id
+FROM areas WHERE name = 'Charsadda' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Tangi', 'TEHSIL', area_id
+FROM areas WHERE name = 'Charsadda' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Shabqadar', 'TEHSIL', area_id
+FROM areas WHERE name = 'Charsadda' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Nowshera', 'TEHSIL', area_id
+FROM areas WHERE name = 'Nowshera' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Pabbi', 'TEHSIL', area_id
+FROM areas WHERE name = 'Nowshera' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jehangira', 'TEHSIL', area_id
+FROM areas WHERE name = 'Nowshera' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Rajanpur', 'TEHSIL', area_id
+FROM areas WHERE name = 'Rajanpur' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jampur', 'TEHSIL', area_id
+FROM areas WHERE name = 'Rajanpur' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Rojhan', 'TEHSIL', area_id
+FROM areas WHERE name = 'Rajanpur' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jacobabad', 'TEHSIL', area_id
+FROM areas WHERE name = 'Jacobabad' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Thul', 'TEHSIL', area_id
+FROM areas WHERE name = 'Jacobabad' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Garhi Khairo', 'TEHSIL', area_id
+FROM areas WHERE name = 'Jacobabad' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Dadu', 'TEHSIL', area_id
+FROM areas WHERE name = 'Dadu' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Mehar', 'TEHSIL', area_id
+FROM areas WHERE name = 'Dadu' AND level = 'DISTRICT';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Johi', 'TEHSIL', area_id
+FROM areas WHERE name = 'Dadu' AND level = 'DISTRICT';
 
-INSERT INTO camps (name, district, capacity) VALUES
-('Charsadda Relief Centre', 'Charsadda', 600);
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Charsadda UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Charsadda' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Charsadda UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Charsadda' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Tangi UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Tangi' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Tangi UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Tangi' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Shabqadar UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Shabqadar' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Shabqadar UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Shabqadar' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Nowshera UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Nowshera' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Nowshera UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Nowshera' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Pabbi UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Pabbi' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Pabbi UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Pabbi' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jehangira UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Jehangira' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jehangira UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Jehangira' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Rajanpur UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Rajanpur' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Rajanpur UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Rajanpur' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jampur UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Jampur' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jampur UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Jampur' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Rojhan UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Rojhan' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Rojhan UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Rojhan' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jacobabad UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Jacobabad' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Jacobabad UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Jacobabad' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Thul UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Thul' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Thul UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Thul' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Garhi Khairo UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Garhi Khairo' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Garhi Khairo UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Garhi Khairo' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Dadu UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Dadu' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Dadu UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Dadu' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Mehar UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Mehar' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Mehar UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Mehar' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Johi UC-1', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Johi' AND level = 'TEHSIL';
+INSERT INTO areas (name, level, parent_id)
+SELECT 'Johi UC-2', 'UNION_COUNCIL', area_id
+FROM areas WHERE name = 'Johi' AND level = 'TEHSIL';
+
+INSERT INTO camps (name, district, capacity, area_id)
+SELECT 'Dadu Relief Camp', 'Dadu', 500, area_id FROM areas
+WHERE name = 'Dadu' AND level = 'TEHSIL';
+INSERT INTO camps (name, district, capacity, area_id)
+SELECT 'Jacobabad Safe Shelter', 'Jacobabad', 350, area_id FROM areas
+WHERE name = 'Jacobabad' AND level = 'TEHSIL';
+INSERT INTO camps (name, district, capacity, area_id)
+SELECT 'Nowshera Community Camp', 'Nowshera', 700, area_id FROM areas
+WHERE name = 'Nowshera' AND level = 'TEHSIL';
+INSERT INTO camps (name, district, capacity, area_id)
+SELECT 'Rajanpur Flood Relief Camp', 'Rajanpur', 250, area_id FROM areas
+WHERE name = 'Rajanpur' AND level = 'TEHSIL';
+INSERT INTO camps (name, district, capacity, area_id)
+SELECT 'Charsadda Relief Centre', 'Charsadda', 600, area_id FROM areas
+WHERE name = 'Charsadda' AND level = 'TEHSIL';
 
 INSERT INTO supply_batches (camp_id, item_name, quantity, expiry_days)
 SELECT camp_id, 'Water bottles', 1000, 30 FROM camps
@@ -63,17 +236,22 @@ INSERT INTO supply_batches (camp_id, item_name, quantity, expiry_days)
 SELECT camp_id, 'Blankets', 220, 300 FROM camps
 WHERE name = 'Charsadda Relief Centre';
 
-INSERT INTO aid_requests (area_name, needs, severity) VALUES
-('Mehar', 'water', 5);
+INSERT INTO aid_requests (area_name, needs, severity, area_id)
+SELECT 'Mehar', 'water', 5, area_id FROM areas
+WHERE name = 'Mehar' AND level = 'TEHSIL';
 
-INSERT INTO aid_requests (area_name, needs, severity) VALUES
-('Thul', 'food', 4);
+INSERT INTO aid_requests (area_name, needs, severity, area_id)
+SELECT 'Thul', 'food', 4, area_id FROM areas
+WHERE name = 'Thul' AND level = 'TEHSIL';
 
-INSERT INTO aid_requests (area_name, needs, severity) VALUES
-('Nowshera Village', 'tents', 3);
+INSERT INTO aid_requests (area_name, needs, severity, area_id)
+SELECT 'Nowshera Village', 'tents', 3, area_id FROM areas
+WHERE name = 'Nowshera UC-1' AND level = 'UNION_COUNCIL';
 
-INSERT INTO aid_requests (area_name, needs, severity) VALUES
-('Rajanpur East', 'medicine', 5);
+INSERT INTO aid_requests (area_name, needs, severity, area_id)
+SELECT 'Rajanpur East', 'medicine', 5, area_id FROM areas
+WHERE name = 'Rajanpur UC-1' AND level = 'UNION_COUNCIL';
 
-INSERT INTO aid_requests (area_name, needs, severity) VALUES
-('Charsadda Lowland', 'boats', 4);
+INSERT INTO aid_requests (area_name, needs, severity, area_id)
+SELECT 'Charsadda Lowland', 'boats', 4, area_id FROM areas
+WHERE name = 'Charsadda UC-2' AND level = 'UNION_COUNCIL';

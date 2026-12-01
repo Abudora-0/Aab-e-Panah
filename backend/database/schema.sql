@@ -1,23 +1,41 @@
-CREATE TABLE IF NOT EXISTS camps (
+DROP TABLE IF EXISTS supply_batches;
+DROP TABLE IF EXISTS aid_requests;
+DROP TABLE IF EXISTS camps;
+DROP TABLE IF EXISTS areas;
+
+CREATE TABLE areas (
+    area_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    level VARCHAR(20) NOT NULL,
+    parent_id INT NULL,
+    UNIQUE KEY unique_area_parent_name (parent_id, name),
+    FOREIGN KEY (parent_id) REFERENCES areas(area_id)
+);
+
+CREATE TABLE camps (
     camp_id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     district VARCHAR(100) NOT NULL,
     capacity INT NOT NULL,
     current_occupancy INT NOT NULL DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    area_id INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (area_id) REFERENCES areas(area_id) ON DELETE SET NULL
 );
 
-CREATE TABLE IF NOT EXISTS aid_requests (
+CREATE TABLE aid_requests (
     request_id INT AUTO_INCREMENT PRIMARY KEY,
     area_name VARCHAR(100) NOT NULL,
     needs VARCHAR(255) NOT NULL,
     severity INT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'WAITING',
+    area_id INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    served_at TIMESTAMP NULL
+    served_at TIMESTAMP NULL,
+    FOREIGN KEY (area_id) REFERENCES areas(area_id) ON DELETE SET NULL
 );
 
-CREATE TABLE IF NOT EXISTS supply_batches (
+CREATE TABLE supply_batches (
     batch_id INT AUTO_INCREMENT PRIMARY KEY,
     camp_id INT NOT NULL,
     item_name VARCHAR(100) NOT NULL,

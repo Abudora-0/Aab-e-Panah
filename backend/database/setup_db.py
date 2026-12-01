@@ -42,7 +42,10 @@ def run_sql_file(file_name):
 
 def main():
     try:
-        print("Warning: setup will create tables and clear camps and aid requests.")
+        print(
+            "Warning: setup clears all tables and loads dummy data. "
+            "Existing database data will be lost."
+        )
         answer = input("Type YES to continue: ")
         if answer != "YES":
             print("Setup stopped. The database was not changed.")
