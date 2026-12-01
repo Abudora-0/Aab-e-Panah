@@ -14,6 +14,7 @@ from backend.logging_tools.audit_logger import AuditLogger
 from backend.logging_tools.text_rules import has_control_characters
 from backend.models.aid_request import AidRequest
 from backend.services.request_service import RequestService
+from backend.services.area_service import AreaService, DuplicateAreaError
 from backend.services.camp_service import CampService
 from backend.services.supply_service import SupplyService
 from backend.services.undo_manager import UndoManager
@@ -35,7 +36,8 @@ logger = get_logger("app")
 audit_logger = AuditLogger()
 request_service = RequestService(audit_logger)
 undo_manager = UndoManager(audit_logger)
-undo_service = UndoService(undo_manager, audit_logger)
+area_service = AreaService()
+undo_service = UndoService(undo_manager, audit_logger, area_service)
 supply_service = SupplyService(undo_manager, audit_logger)
 
 
@@ -69,6 +71,8 @@ def camp_to_dict(camp):
         "current_occupancy": camp.current_occupancy,
         "created_at": str(camp.created_at) if camp.created_at else None,
         "free_space": camp.free_space(),
+        "area_id": camp.area_id,
+        "area_name": camp.area_name,
     }
 
 
@@ -80,6 +84,8 @@ def request_to_dict(aid_request, position=None):
         "severity": aid_request.severity,
         "status": aid_request.status,
         "created_at": aid_request.created_at,
+        "area_id": aid_request.area_id,
+        "linked_area_name": aid_request.linked_area_name,
     }
 
     if position is not None:
@@ -126,6 +132,180 @@ def health():
     return jsonify({"database_connected": connected})
 
 
+@app.route("/api/areas/tree")
+def get_area_tree():
+    try:
+        return jsonify(area_service.tree_as_dict())
+    except mysql.connector.Error as error:
+        logger.error("Could not load area tree: %s", error)
+        audit_logger.log_error(
+            "admin",
+            ActionNames.SYSTEM_ERROR,
+            "areas",
+            str(error),
+        )
+        return jsonify({"error": "Could not load areas"}), 500
+
+
+@app.route("/api/areas")
+def get_areas():
+    level = request.args.get("level")
+    if level is not None and level not in (
+        "COUNTRY",
+        "PROVINCE",
+        "DISTRICT",
+        "TEHSIL",
+        "UNION_COUNCIL",
+    ):
+        return jsonify({"error": "Unknown area level"}), 400
+    try:
+        return jsonify(area_service.flat_list(level))
+    except mysql.connector.Error as error:
+        logger.error("Could not load areas: %s", error)
+        audit_logger.log_error(
+            "admin",
+            ActionNames.SYSTEM_ERROR,
+            "areas",
+            str(error),
+        )
+        return jsonify({"error": "Could not load areas"}), 500
+
+
+@app.route("/api/areas/<int:area_id>/report")
+def get_area_report(area_id):
+    try:
+        report = area_service.report(area_id)
+        if report is None:
+            return jsonify({"error": "Area not found"}), 404
+        return jsonify(report)
+    except mysql.connector.Error as error:
+        logger.error("Could not load area report: %s", error)
+        audit_logger.log_error(
+            "admin",
+            ActionNames.SYSTEM_ERROR,
+            str(area_id),
+            str(error),
+        )
+        return jsonify({"error": "Could not load area report"}), 500
+
+
+@app.route("/api/areas", methods=["POST"])
+def add_area():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        reason = "Request must contain JSON data"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        return jsonify({"error": reason}), 400
+
+    name_value = data.get("name")
+    level = data.get("level")
+    if not isinstance(name_value, str) or not isinstance(level, str):
+        reason = "Name and level must be text"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        return jsonify({"error": reason}), 400
+
+    if has_control_characters(name_value):
+        reason = "Name must contain 1 to 100 characters without control characters"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        return jsonify({"error": reason}), 400
+    name = name_value.strip()
+    if not name:
+        reason = "Name must contain 1 to 100 characters"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        return jsonify({"error": reason}), 400
+    if len(name) > 100:
+        reason = "Name must contain 1 to 100 characters"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        return jsonify({"error": reason}), 400
+
+    parent_value = data.get("parent_id")
+    if isinstance(parent_value, bool):
+        parent_is_valid = False
+    else:
+        try:
+            parent_id = int(parent_value)
+            parent_is_valid = parent_id == parent_value
+        except (TypeError, ValueError, OverflowError):
+            parent_is_valid = False
+    if not parent_is_valid:
+        reason = "Parent id must be a whole number"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        return jsonify({"error": reason}), 400
+
+    valid_levels = (
+        "COUNTRY",
+        "PROVINCE",
+        "DISTRICT",
+        "TEHSIL",
+        "UNION_COUNCIL",
+    )
+    if level not in valid_levels:
+        reason = "Unknown area level"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        return jsonify({"error": reason}), 400
+
+    try:
+        area_service.ensure_loaded()
+        parent = area_service.tree.find(parent_id)
+        if parent is None:
+            return jsonify({"error": "Parent area not found"}), 404
+        try:
+            area_service.tree._validate_child_level(parent.level, level)
+        except ValueError as error:
+            reason = str(error)
+            audit_logger.log_error(
+                "admin",
+                ActionNames.ADD_AREA,
+                str(parent_id),
+                reason,
+            )
+            return jsonify({"error": reason}), 400
+        node = area_service.add_area(name, level, parent_id)
+        details = name
+        undo_manager.record_action(
+            ActionNames.ADD_AREA,
+            str(node.area_id),
+            details,
+        )
+        audit_logger.log_action(
+            "admin",
+            ActionNames.ADD_AREA,
+            str(node.area_id),
+            "Area added",
+        )
+        return jsonify(
+            {
+                "area_id": node.area_id,
+                "name": node.name,
+                "level": node.level,
+                "parent_id": parent_id,
+            }
+        ), 201
+    except DuplicateAreaError:
+        reason = "An area with this name already exists under this parent"
+        audit_logger.log_error("admin", ActionNames.ADD_AREA, name, reason)
+        return jsonify({"error": reason}), 409
+    except mysql.connector.Error as error:
+        if getattr(error, "errno", None) == 1062:
+            return jsonify(
+                {"error": "An area with this name already exists under this parent"}
+            ), 409
+        logger.error("Could not add area: %s", error)
+        audit_logger.log_error(
+            "admin",
+            ActionNames.SYSTEM_ERROR,
+            "area",
+            str(error),
+        )
+        audit_logger.log_error(
+            "admin",
+            ActionNames.ADD_AREA,
+            "area",
+            "Database insert failed",
+        )
+        return jsonify({"error": "Could not add area"}), 500
+
+
 @app.route("/api/camps")
 def get_camps():
     try:
@@ -154,6 +334,7 @@ def add_camp():
     name = str(data.get("name", "")).strip()
     district = str(data.get("district", "")).strip()
     capacity_value = data.get("capacity")
+    area_value = data.get("area_id")
 
     if not name or not district:
         reason = "Name and district are required"
@@ -192,7 +373,44 @@ def add_camp():
         audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
         return jsonify({"error": reason}), 400
 
+    area_id = None
+    if area_value is not None:
+        if isinstance(area_value, bool):
+            area_is_valid = False
+        else:
+            try:
+                area_id = int(area_value)
+                area_is_valid = area_id == area_value
+            except (TypeError, ValueError, OverflowError):
+                area_is_valid = False
+        if not area_is_valid:
+            reason = "Area id must be a whole number"
+            audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
+            return jsonify({"error": reason}), 400
+
     try:
+        area = None
+        if area_id is not None:
+            area_service.ensure_loaded()
+            area = area_service.tree.find(area_id)
+            if area is None:
+                audit_logger.log_error(
+                    "admin",
+                    ActionNames.ADD_CAMP,
+                    str(area_id),
+                    "Area not found",
+                )
+                return jsonify({"error": "Area not found"}), 404
+            if area.level not in ("TEHSIL", "UNION_COUNCIL"):
+                audit_logger.log_error(
+                    "admin",
+                    ActionNames.ADD_CAMP,
+                    str(area_id),
+                    "Area must be a TEHSIL or UNION_COUNCIL",
+                )
+                return jsonify(
+                    {"error": "Area must be a TEHSIL or UNION_COUNCIL"}
+                ), 400
         if camp_repository.camp_exists_by_name_and_district(name, district):
             reason = "A camp with this name and district already exists"
             audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
@@ -201,6 +419,7 @@ def add_camp():
             name,
             district,
             capacity,
+            area_id,
         )
         logger.info("Added camp %s", camp_id)
         undo_manager.record_action(
@@ -238,6 +457,8 @@ def add_camp():
             "current_occupancy": 0,
             "created_at": created_at,
             "free_space": capacity,
+            "area_id": area_id,
+            "area_name": area.name if area is not None else None,
         }
     ), 201
 
@@ -271,6 +492,7 @@ def add_request():
     area_name = str(data.get("area_name", "")).strip()
     needs = str(data.get("needs", "")).strip()
     severity_value = data.get("severity")
+    area_value = data.get("area_id")
 
     if not area_name or not needs:
         reason = "Area name and needs are required"
@@ -307,9 +529,59 @@ def add_request():
         audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
         return jsonify({"error": reason}), 400
 
-    request_item = AidRequest(None, area_name, needs, severity, "")
+    area_id = None
+    if area_value is not None:
+        if isinstance(area_value, bool):
+            area_is_valid = False
+        else:
+            try:
+                area_id = int(area_value)
+                area_is_valid = area_id == area_value
+            except (TypeError, ValueError, OverflowError):
+                area_is_valid = False
+        if not area_is_valid:
+            reason = "Area id must be a whole number"
+            audit_logger.log_error(
+                "admin",
+                ActionNames.ADD_REQUEST,
+                "request",
+                reason,
+            )
+            return jsonify({"error": reason}), 400
 
     try:
+        linked_area_name = None
+        if area_id is not None:
+            area_service.ensure_loaded()
+            area = area_service.tree.find(area_id)
+            if area is None:
+                audit_logger.log_error(
+                    "admin",
+                    ActionNames.ADD_REQUEST,
+                    str(area_id),
+                    "Area not found",
+                )
+                return jsonify({"error": "Area not found"}), 404
+            if area.level not in ("TEHSIL", "UNION_COUNCIL"):
+                audit_logger.log_error(
+                    "admin",
+                    ActionNames.ADD_REQUEST,
+                    str(area_id),
+                    "Area must be a TEHSIL or UNION_COUNCIL",
+                )
+                return jsonify(
+                    {"error": "Area must be a TEHSIL or UNION_COUNCIL"}
+                ), 400
+            linked_area_name = area.name
+        request_item = AidRequest(
+            None,
+            area_name,
+            needs,
+            severity,
+            "",
+            area_id=area_id,
+            linked_area_name=linked_area_name,
+        )
         request_service.add_request(request_item)
         logger.info("Added aid request %s", request_item.request_id)
         return jsonify(request_to_dict(request_item)), 201

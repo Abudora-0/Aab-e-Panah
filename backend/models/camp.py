@@ -12,6 +12,8 @@ class Camp:
         capacity,
         current_occupancy=0,
         created_at=None,
+        area_id=None,
+        area_name=None,
     ):
         self.camp_id = camp_id
         self.name = name
@@ -19,6 +21,8 @@ class Camp:
         self.capacity = capacity
         self.current_occupancy = current_occupancy
         self.created_at = created_at
+        self.area_id = area_id
+        self.area_name = area_name
         self.supplies = LinkedList()
 
     def add_supply(self, batch):

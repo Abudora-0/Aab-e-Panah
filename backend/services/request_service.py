@@ -45,6 +45,7 @@ class RequestService:
                 request.area_name,
                 request.needs,
                 request.severity,
+                request.area_id,
             )
             request.request_id = request_id
             request.created_at = created_at

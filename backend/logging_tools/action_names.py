@@ -3,6 +3,7 @@
 
 class ActionNames:
     ADD_CAMP = "ADD_CAMP"
+    ADD_AREA = "ADD_AREA"
     UPDATE_CAMP = "UPDATE_CAMP"
     ADD_ROAD = "ADD_ROAD"
     BLOCK_ROAD = "BLOCK_ROAD"
@@ -24,6 +25,7 @@ class ActionNames:
     def all_names():
         return [
             ActionNames.ADD_CAMP,
+            ActionNames.ADD_AREA,
             ActionNames.UPDATE_CAMP,
             ActionNames.ADD_ROAD,
             ActionNames.BLOCK_ROAD,

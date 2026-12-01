@@ -8,15 +8,16 @@ from backend.models.camp import Camp
 logger = get_logger("camp_repository")
 
 
-def insert_camp(name, district, capacity):
+def insert_camp(name, district, capacity, area_id=None):
     connection = None
     cursor = None
     try:
         connection = get_connection()
         cursor = connection.cursor()
         cursor.execute(
-            "INSERT INTO camps (name, district, capacity) VALUES (%s, %s, %s)",
-            (name, district, capacity),
+            "INSERT INTO camps (name, district, capacity, area_id) "
+            "VALUES (%s, %s, %s, %s)",
+            (name, district, capacity, area_id),
         )
         connection.commit()
         camp_id = cursor.lastrowid
@@ -68,14 +69,25 @@ def load_camp(camp_id):
         connection = get_connection()
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT camp_id, name, district, capacity, "
-            "current_occupancy, created_at FROM camps WHERE camp_id = %s",
+            "SELECT c.camp_id, c.name, c.district, c.capacity, "
+            "c.current_occupancy, c.created_at, c.area_id, a.name "
+            "FROM camps c LEFT JOIN areas a ON c.area_id = a.area_id "
+            "WHERE c.camp_id = %s",
             (camp_id,),
         )
         row = cursor.fetchone()
         if row is None:
             return None
-        return Camp(row[0], row[1], row[2], row[3], row[4], row[5])
+        return Camp(
+            row[0],
+            row[1],
+            row[2],
+            row[3],
+            row[4],
+            row[5],
+            row[6],
+            row[7],
+        )
     except mysql.connector.Error as error:
         logger.error("Could not load camp: %s", error)
         raise
@@ -141,13 +153,25 @@ def load_all_camps():
         connection = get_connection()
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT camp_id, name, district, capacity, "
-            "current_occupancy, created_at FROM camps "
-            "ORDER BY created_at DESC, camp_id DESC"
+            "SELECT c.camp_id, c.name, c.district, c.capacity, "
+            "c.current_occupancy, c.created_at, c.area_id, a.name "
+            "FROM camps c LEFT JOIN areas a ON c.area_id = a.area_id "
+            "ORDER BY c.created_at DESC, c.camp_id DESC"
         )
         camps = []
         for row in cursor.fetchall():
-            camps.append(Camp(row[0], row[1], row[2], row[3], row[4], row[5]))
+            camps.append(
+                Camp(
+                    row[0],
+                    row[1],
+                    row[2],
+                    row[3],
+                    row[4],
+                    row[5],
+                    row[6],
+                    row[7],
+                )
+            )
         return camps
     except mysql.connector.Error as error:
         logger.error("Could not load camps: %s", error)
