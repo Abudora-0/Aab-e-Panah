@@ -163,6 +163,29 @@ def check_supply_head_label_is_set_once():
     return supplies.count('textContent = "Issues first"') == 1
 
 
+def check_area_section_files_and_ids():
+    html = INDEX.read_text(encoding="utf-8")
+    required_ids = (
+        "areas",
+        "area-tree",
+        "area-report-content",
+        "area-form",
+        "area-parent",
+        "area-level",
+        "area-name",
+        "camp-area",
+        "request-area",
+    )
+    for element_id in required_ids:
+        if 'id="' + element_id + '"' not in html:
+            return False
+    return (
+        'href="#areas"' in html
+        and "/static/js/areas.js" in html
+        and (FRONTEND / "js" / "areas.js").is_file()
+    )
+
+
 def run_checks():
     checks = [
         check_linked_files(),
@@ -177,6 +200,7 @@ def run_checks():
         check_submit_loading_is_not_on_click(),
         check_font_files_exist(),
         check_supply_head_label_is_set_once(),
+        check_area_section_files_and_ids(),
     ]
     return len([check for check in checks if not check])
 

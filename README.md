@@ -39,7 +39,8 @@ FLUSH PRIVILEGES;
 `.env`.
 
 5. Run `backend/database/setup_db.py` twice in a row. It asks for `YES`
-because it clears the sample tables. Both runs should finish successfully.
+because it clears all tables and reloads dummy data. Both runs should finish
+successfully.
 
 6. Run the tests and start the app using the commands below.
 
@@ -60,8 +61,12 @@ Activate the virtual environment, then run these commands from the project root:
 
 ```powershell
 venv\Scripts\python.exe tests\test_structures.py
+venv\Scripts\python.exe tests\test_area_tree.py
+venv\Scripts\python.exe tests\test_area_service.py
 venv\Scripts\python.exe tests\test_algorithms.py
 venv\Scripts\python.exe tests\test_api_validation.py
+venv\Scripts\python.exe tests\test_areas_api.py
+venv\Scripts\python.exe tests\test_frontend_files.py
 venv\Scripts\python.exe tests\test_requests_db.py
 venv\Scripts\python.exe tests\test_supplies.py
 venv\Scripts\python.exe tests\test_occupancy.py
@@ -72,6 +77,11 @@ venv\Scripts\flask.exe --app backend.app run --debug
 
 The database test needs the MySQL settings in `.env` and the schema from
 `backend/database/schema.sql`.
+
+The general area tree connects Pakistan's administrative areas to camps and aid
+requests, with occupancy reports, ranked child areas, and breadcrumbs. Rerun
+`backend/database/setup_db.py` to create the area tables and reload the sample
+tree. Setup clears all tables and reloads dummy data.
 
 Open the displayed Flask address in a browser. Use the camps controls to sort
 by name, capacity, or free space with merge sort or quick sort. Use either
