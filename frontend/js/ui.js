@@ -155,9 +155,17 @@ function refreshOverview() {
             "aria-label",
             occupancy + " percent occupancy"
         );
+        let peopleLabel = " people";
+        let campLabel = " active camps";
+        if (people === 1) {
+            peopleLabel = " person";
+        }
+        if (camps.length === 1) {
+            campLabel = " active camp";
+        }
         document.getElementById("occupancy-summary").textContent =
-            people.toLocaleString() + " people across "
-            + camps.length + " active camps";
+            people.toLocaleString() + peopleLabel + " across "
+            + camps.length + campLabel;
         updateCampTank(camps, document.getElementById("evacuee-camp").value);
     }).catch(function () {
         showMessage(
@@ -197,9 +205,13 @@ function updateCampTank(camps, campId) {
     );
     document.getElementById("camp-tank-percent").textContent = percent + "%";
     document.getElementById("camp-tank-name").textContent = selectedCamp.name;
+    let freeSpaceLabel = " free places";
+    if (selectedCamp.free_space === 1) {
+        freeSpaceLabel = " free place";
+    }
     document.getElementById("camp-tank-copy").textContent =
         selectedCamp.current_occupancy.toLocaleString() + " sheltered, "
-        + selectedCamp.free_space.toLocaleString() + " free places";
+        + selectedCamp.free_space.toLocaleString() + freeSpaceLabel;
 }
 
 
@@ -244,8 +256,8 @@ function releaseActionButton() {
 
 
 function beginAction(button) {
-    if (!button || button.disabled) {
-        return;
+    if (!button || button.disabled || activeActionButton === button) {
+        return false;
     }
     if (activeActionButton && activeActionButton !== button) {
         setActionButtonBusy(activeActionButton, false);
@@ -256,41 +268,27 @@ function beginAction(button) {
     pendingActionFetches = 0;
     setActionButtonBusy(button, true);
     actionReleaseTimer = window.setTimeout(releaseActionButton, 7000);
-}
-
-
-function actionButtonForEvent(event) {
-    let button = event.target.closest("button");
-    if (button && button.type === "submit" && button.closest("form")) {
-        if (!button.form.checkValidity()) {
-            return null;
-        }
-        return button;
-    }
-    if (button && [
-        "sort-camps",
-        "reset-camps",
-        "serve-request",
-        "undo-button",
-        "audit-refresh",
-    ].indexOf(button.id) !== -1) {
-        return button;
-    }
-    return null;
+    return true;
 }
 
 
 function initializeButtonLoading() {
     document.addEventListener("click", function (event) {
-        const button = actionButtonForEvent(event);
+        const button = event.target.closest(
+            "#sort-camps, #reset-camps, #serve-request, #undo-button, #audit-refresh"
+        );
         if (button) {
             beginAction(button);
         }
     }, true);
     document.addEventListener("submit", function (event) {
-        const button = event.target.querySelector('button[type="submit"]');
-        if (button) {
-            beginAction(button);
+        const form = event.target;
+        let button = event.submitter;
+        if (!button) {
+            button = form.querySelector('button[type="submit"]');
+        }
+        if (button && !beginAction(button)) {
+            event.preventDefault();
         }
     }, true);
 
