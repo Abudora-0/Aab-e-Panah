@@ -1054,6 +1054,14 @@ td:nth-child(n+3) {
     color: var(--color-muted);
 }
 
+.camp-area {
+    margin: -12px 0 12px;
+    color: var(--color-secondary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
 .camp-level {
     justify-content: flex-start;
     color: var(--color-primary);
@@ -1245,6 +1253,12 @@ td:nth-child(n+3) {
     margin: 0;
     color: var(--color-muted);
     font-size: 0.87rem;
+}
+
+.ticket-mapped-area {
+    color: var(--color-secondary);
+    font-size: 0.79rem;
+    overflow-wrap: anywhere;
 }
 
 .severity-meter {
@@ -2582,7 +2596,7 @@ td:nth-child(n+3) {
     }
 
     .depth-nav {
-        grid-template-columns: repeat(7, minmax(0, 1fr));
+        grid-template-columns: repeat(8, minmax(0, 1fr));
         padding-right: 4px;
         padding-left: 4px;
     }
@@ -2594,5 +2608,364 @@ td:nth-child(n+3) {
     .depth-nav a .icon {
         width: 16px;
         height: 16px;
+    }
+}
+
+.area-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    align-items: start;
+    gap: 16px;
+    min-width: 0;
+}
+
+.area-tree-panel,
+.area-report-panel {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-foam);
+}
+
+.area-tree-panel h3,
+.area-report-panel h3,
+.area-report-panel h4 {
+    margin-bottom: 0;
+}
+
+.area-tree {
+    max-height: 640px;
+    overflow: auto;
+    padding: 5px;
+    border-radius: 12px;
+    background: var(--color-card);
+}
+
+.area-tree-loading {
+    padding: 12px;
+    color: var(--color-muted);
+}
+
+.area-tree-item {
+    min-width: 0;
+    border-radius: 9px;
+}
+
+.area-tree-item:focus-visible {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
+.area-tree-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: 42px;
+    padding: 4px 6px;
+    border-radius: 8px;
+}
+
+.area-tree-row:hover,
+.area-tree-item[aria-selected="true"] > .area-tree-row {
+    background: var(--color-surface);
+}
+
+.area-tree-toggle,
+.area-tree-select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 5px;
+    background: transparent;
+    color: var(--color-primary);
+}
+
+.area-tree-toggle {
+    flex: 0 0 30px;
+}
+
+.area-tree-toggle:disabled {
+    opacity: 0.45;
+}
+
+.area-tree-select {
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    gap: 7px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.area-tree-select .area-tree-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.area-tree-level-icon {
+    flex: 0 0 auto;
+    color: var(--color-secondary);
+}
+
+.area-tree-meter {
+    flex: 0 0 58px;
+    width: 58px;
+    height: 5px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+}
+
+.area-tree-meter span {
+    display: block;
+    width: var(--area-fill, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-secondary);
+    transition: width 320ms var(--ease-water);
+}
+
+.area-tree-group {
+    margin-left: 18px;
+    padding-left: 6px;
+    border-left: 1px solid var(--color-border);
+}
+
+.area-breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.area-breadcrumb-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 5px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-card);
+    color: var(--color-primary);
+    font-size: 0.79rem;
+    overflow-wrap: anywhere;
+}
+
+.area-report-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.area-report-heading h3 {
+    overflow-wrap: anywhere;
+}
+
+.area-report-percent {
+    flex: 0 0 auto;
+    color: var(--color-primary);
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.area-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.area-metrics article {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+}
+
+.area-metrics span {
+    color: var(--color-muted);
+    font-size: 0.78rem;
+}
+
+.area-metrics strong {
+    color: var(--color-primary);
+    font-family: var(--font-mono);
+    font-size: 1.3rem;
+    overflow-wrap: anywhere;
+}
+
+.area-occupancy-card {
+    margin-top: 11px;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+}
+
+.area-occupancy-track {
+    height: 12px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-card);
+}
+
+.area-occupancy-track span {
+    display: block;
+    width: var(--area-fill, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--color-secondary), var(--color-accent));
+    transition: width 550ms var(--ease-water);
+}
+
+.area-occupancy-card p {
+    margin: 8px 0 0;
+    color: var(--color-muted);
+    font-size: 0.84rem;
+}
+
+.area-report-subsection {
+    margin-top: 17px;
+}
+
+.area-report-subsection .subsection-heading {
+    margin-bottom: 8px;
+}
+
+.area-report-subsection h4 {
+    color: var(--color-primary);
+    font-size: 1.05rem;
+}
+
+.area-child-report,
+.area-camp-report {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    margin-top: 7px;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-card);
+}
+
+.area-child-report {
+    cursor: pointer;
+    text-align: left;
+}
+
+.area-child-copy,
+.area-camp-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.area-child-copy span,
+.area-camp-copy span {
+    color: var(--color-muted);
+    font-size: 0.78rem;
+}
+
+.area-child-meter {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+}
+
+.area-child-meter span {
+    display: block;
+    width: var(--area-fill, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-secondary);
+}
+
+.area-empty-copy {
+    margin: 8px 0 0;
+    color: var(--color-muted);
+    font-size: 0.88rem;
+}
+
+.area-create-form {
+    grid-template-columns: minmax(0, 1.2fr) minmax(110px, 0.55fr) minmax(0, 1fr) auto;
+    align-items: end;
+    margin-top: 16px;
+}
+
+.area-create-form h3 {
+    grid-column: 1 / -1;
+}
+
+.area-create-form .custom-select {
+    width: 100%;
+}
+
+@media (max-width: 850px) {
+    .depth-nav {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+
+    .area-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .area-tree {
+        max-height: 460px;
+    }
+
+    .area-create-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .area-tree-panel,
+    .area-report-panel {
+        padding: 12px;
+    }
+
+    .area-tree-row {
+        gap: 3px;
+        padding-right: 3px;
+        padding-left: 3px;
+    }
+
+    .area-tree-meter {
+        flex-basis: 38px;
+        width: 38px;
+    }
+
+    .area-tree-group {
+        margin-left: 10px;
+        padding-left: 3px;
+    }
+
+    .area-create-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .area-create-form h3 {
+        grid-column: 1;
+    }
+
+    .area-report-heading {
+        align-items: flex-start;
     }
 }

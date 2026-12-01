@@ -6,7 +6,7 @@ const auditCount = document.getElementById("audit-count");
 const auditFilterChips = document.getElementById("audit-filter-chips");
 
 const auditActions = [
-    "ADD_CAMP", "UPDATE_CAMP", "ADD_ROAD", "BLOCK_ROAD",
+    "ADD_CAMP", "ADD_AREA", "UPDATE_CAMP", "ADD_ROAD", "BLOCK_ROAD",
     "UNBLOCK_ROAD", "ADD_REQUEST", "SERVE_REQUEST", "UNDO_ACTION",
     "RUN_ROUTE", "SORT_CAMPS", "FIND_CAMP", "RANK_REQUESTS",
     "ADD_SUPPLY", "ISSUE_SUPPLIES", "REGISTER_ARRIVAL",

@@ -39,6 +39,9 @@ async function changeOccupancy(path, inputId) {
             await loadCamps();
             await refreshEvacueeCamp();
             await refreshCampSelect();
+            if (typeof refreshAreaData === "function") {
+                await refreshAreaData();
+            }
             refreshOverview();
             if (typeof loadAuditEntries === "function") {
                 await loadAuditEntries();

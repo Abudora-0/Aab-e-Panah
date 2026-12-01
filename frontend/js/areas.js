@@ -1,0 +1,650 @@
+const areaTreeElement = document.getElementById("area-tree");
+const areaMessage = document.getElementById("area-message");
+const areaForm = document.getElementById("area-form");
+const areaParentSelect = document.getElementById("area-parent");
+const areaLevelInput = document.getElementById("area-level");
+const areaNameInput = document.getElementById("area-name");
+const areaReportEmpty = document.getElementById("area-report-empty");
+const areaReportContent = document.getElementById("area-report-content");
+const areaBreadcrumbs = document.getElementById("area-breadcrumbs");
+const areaReportTitle = document.getElementById("area-report-title");
+const areaReportLevel = document.getElementById("area-report-level");
+const areaReportPercent = document.getElementById("area-report-percent");
+const areaOccupancyTank = document.getElementById("area-occupancy-tank");
+const areaOccupancyFill = document.getElementById("area-occupancy-fill");
+const areaOccupancyCopy = document.getElementById("area-occupancy-copy");
+const areaReportChildren = document.getElementById("area-report-children");
+const areaReportCampsList = document.getElementById("area-report-camps-list");
+const areaCampSelect = document.getElementById("camp-area");
+const requestAreaSelect = document.getElementById("request-area");
+
+const areaLevels = [
+    "COUNTRY",
+    "PROVINCE",
+    "DISTRICT",
+    "TEHSIL",
+    "UNION_COUNCIL",
+];
+const areaLevelIcons = {
+    COUNTRY: "globe",
+    PROVINCE: "map",
+    DISTRICT: "map-pin",
+    TEHSIL: "building-2",
+    UNION_COUNCIL: "house",
+};
+const areaTreeItems = new Map();
+const areaTreeNodes = new Map();
+const areaReports = new Map();
+let selectedAreaId = null;
+let areaTreeData = null;
+
+
+function areaIdKey(areaId) {
+    return String(areaId);
+}
+
+
+function areaChildLevel(parentLevel) {
+    const parentIndex = areaLevels.indexOf(parentLevel);
+    if (parentIndex < 0 || parentIndex >= areaLevels.length - 1) {
+        return "";
+    }
+    return areaLevels[parentIndex + 1];
+}
+
+
+function createAreaTreeItem(node, parentId, rootNode) {
+    const item = document.createElement("div");
+    const row = document.createElement("div");
+    const toggle = document.createElement("button");
+    const select = document.createElement("button");
+    const icon = makeIcon(areaLevelIcons[node.level] || "map-pin");
+    const name = document.createElement("span");
+    const meter = document.createElement("span");
+    const meterFill = document.createElement("span");
+    const hasChildren = node.children.length > 0;
+    item.setAttribute("role", "treeitem");
+    item.setAttribute("aria-selected", "false");
+    item.tabIndex = rootNode ? 0 : -1;
+    item.className = "area-tree-item";
+    item.dataset.areaId = areaIdKey(node.area_id);
+    item.dataset.level = node.level;
+    row.className = "area-tree-row";
+    toggle.type = "button";
+    toggle.className = "area-tree-toggle";
+    toggle.tabIndex = -1;
+    toggle.disabled = !hasChildren;
+    toggle.setAttribute(
+        "aria-label",
+        (hasChildren ? "Expand " : "No children for ") + node.name
+    );
+    toggle.appendChild(makeIcon(hasChildren ? "chevron-right" : "minus"));
+    select.type = "button";
+    select.className = "area-tree-select";
+    select.tabIndex = -1;
+    icon.classList.add("area-tree-level-icon");
+    name.className = "area-tree-name";
+    name.textContent = node.name;
+    meter.className = "area-tree-meter";
+    meter.setAttribute("role", "img");
+    meter.setAttribute("aria-label", "Occupancy not loaded");
+    meterFill.setAttribute("aria-hidden", "true");
+    meter.appendChild(meterFill);
+    select.appendChild(icon);
+    select.appendChild(name);
+    select.appendChild(meter);
+    row.appendChild(toggle);
+    row.appendChild(select);
+    item.appendChild(row);
+    areaTreeItems.set(areaIdKey(node.area_id), item);
+    areaTreeNodes.set(areaIdKey(node.area_id), {
+        node: node,
+        parentId: parentId,
+    });
+    if (hasChildren) {
+        item.setAttribute("aria-expanded", "false");
+        const group = document.createElement("div");
+        group.className = "area-tree-group";
+        group.setAttribute("role", "group");
+        group.hidden = true;
+        for (const child of node.children) {
+            group.appendChild(
+                createAreaTreeItem(child, node.area_id, false)
+            );
+        }
+        item.appendChild(group);
+    }
+    return item;
+}
+
+
+function renderAreaTree(tree) {
+    areaTreeData = tree;
+    areaTreeItems.clear();
+    areaTreeNodes.clear();
+    areaTreeElement.textContent = "";
+    areaTreeElement.tabIndex = -1;
+    if (!tree) {
+        const empty = document.createElement("p");
+        empty.className = "area-tree-loading";
+        empty.textContent = "No areas are available yet.";
+        areaTreeElement.appendChild(empty);
+        return;
+    }
+    areaTreeElement.appendChild(createAreaTreeItem(tree, null, true));
+}
+
+
+function getAreaGroup(item) {
+    for (const child of item.children) {
+        if (child.getAttribute("role") === "group") {
+            return child;
+        }
+    }
+    return null;
+}
+
+
+function isAreaExpanded(item) {
+    return item.getAttribute("aria-expanded") === "true";
+}
+
+
+function setAreaTreeMeter(areaId, occupancyPercent) {
+    const item = areaTreeItems.get(areaIdKey(areaId));
+    if (!item) {
+        return;
+    }
+    const meter = item.querySelector(".area-tree-meter");
+    const percent = Math.max(0, Math.min(100, Number(occupancyPercent) || 0));
+    meter.style.setProperty("--area-fill", percent + "%");
+    meter.setAttribute("aria-label", percent + " percent occupancy");
+}
+
+
+function applyAreaReportToTree(report) {
+    setAreaTreeMeter(report.area_id, report.totals.occupancy_percent);
+    for (const child of report.children) {
+        setAreaTreeMeter(child.area_id, child.totals.occupancy_percent);
+    }
+}
+
+
+function animateAreaGroup(group, expand, animate) {
+    const canAnimate = animate && window.gsap
+        && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (expand) {
+        group.hidden = false;
+        if (!canAnimate) {
+            group.style.height = "";
+            return;
+        }
+        group.style.height = "0px";
+        window.gsap.to(group, {
+            height: "auto",
+            duration: 0.28,
+            ease: "power2.out",
+            onComplete: function () {
+                group.style.height = "";
+            },
+        });
+        return;
+    }
+    if (!canAnimate) {
+        group.hidden = true;
+        group.style.height = "";
+        return;
+    }
+    group.style.height = group.scrollHeight + "px";
+    window.gsap.to(group, {
+        height: 0,
+        duration: 0.22,
+        ease: "power2.in",
+        onComplete: function () {
+            group.hidden = true;
+            group.style.height = "";
+        },
+    });
+}
+
+
+function toggleAreaNode(item, expand, animate) {
+    const group = getAreaGroup(item);
+    if (!group || isAreaExpanded(item) === expand) {
+        return false;
+    }
+    item.setAttribute("aria-expanded", String(expand));
+    const toggle = item.querySelector(".area-tree-toggle");
+    toggle.textContent = "";
+    toggle.appendChild(makeIcon(expand ? "chevron-down" : "chevron-right"));
+    toggle.setAttribute(
+        "aria-label",
+        (expand ? "Collapse " : "Expand ") + areaTreeNodes.get(
+            item.dataset.areaId
+        ).node.name
+    );
+    animateAreaGroup(group, expand, animate);
+    return true;
+}
+
+
+async function loadAreaReport(areaId) {
+    const key = areaIdKey(areaId);
+    if (areaReports.has(key)) {
+        return areaReports.get(key);
+    }
+    try {
+        const response = await fetch("/api/areas/" + key + "/report");
+        const report = await response.json();
+        if (!response.ok) {
+            throw new Error(report.error || "Could not load area report");
+        }
+        areaReports.set(key, report);
+        applyAreaReportToTree(report);
+        if (areaIdKey(selectedAreaId) === key) {
+            renderAreaReport(report);
+        }
+        return report;
+    } catch (error) {
+        showMessage(areaMessage, error.message || "Could not load area report", true);
+        return null;
+    }
+}
+
+
+function appendAreaMetric(elementId, value) {
+    updateMetric(document.getElementById(elementId), Number(value));
+}
+
+
+function renderAreaReport(report) {
+    areaReportEmpty.hidden = true;
+    areaReportContent.hidden = false;
+    areaBreadcrumbs.textContent = "";
+    for (const part of report.path) {
+        const chip = document.createElement("span");
+        chip.className = "area-breadcrumb-chip";
+        chip.textContent = part.name;
+        areaBreadcrumbs.appendChild(chip);
+    }
+    areaReportLevel.textContent = report.level;
+    areaReportTitle.textContent = report.name;
+    const totals = report.totals;
+    areaReportPercent.textContent = totals.occupancy_percent + "%";
+    appendAreaMetric("area-report-camps", totals.camp_count);
+    appendAreaMetric("area-report-sheltered", totals.current_occupancy);
+    appendAreaMetric("area-report-free", totals.free_space);
+    appendAreaMetric("area-report-requests", totals.waiting_requests);
+    areaOccupancyFill.style.setProperty(
+        "--area-fill",
+        Math.max(0, Math.min(100, totals.occupancy_percent)) + "%"
+    );
+    areaOccupancyTank.setAttribute(
+        "aria-label",
+        totals.occupancy_percent + " percent occupancy"
+    );
+    areaOccupancyCopy.textContent = totals.occupancy_percent + "%";
+
+    areaReportChildren.textContent = "";
+    if (report.children.length === 0) {
+        appendAreaEmptyCopy(areaReportChildren, "No child areas are listed.");
+    } else {
+        for (const child of report.children) {
+            const button = document.createElement("button");
+            const copy = document.createElement("span");
+            const name = document.createElement("strong");
+            const detail = document.createElement("span");
+            const meter = document.createElement("span");
+            const fill = document.createElement("span");
+            const occupancy = child.totals.occupancy_percent;
+            button.type = "button";
+            button.className = "area-child-report";
+            copy.className = "area-child-copy";
+            name.textContent = child.name;
+            detail.textContent = child.level + " · " + occupancy + "% occupied";
+            copy.appendChild(name);
+            copy.appendChild(detail);
+            meter.className = "area-child-meter";
+            meter.setAttribute("aria-hidden", "true");
+            fill.style.setProperty(
+                "--area-fill",
+                Math.max(0, Math.min(100, occupancy)) + "%"
+            );
+            meter.appendChild(fill);
+            button.appendChild(copy);
+            button.appendChild(meter);
+            button.dataset.areaId = areaIdKey(child.area_id);
+            areaReportChildren.appendChild(button);
+        }
+    }
+
+    areaReportCampsList.textContent = "";
+    if (report.camps.length === 0) {
+        appendAreaEmptyCopy(
+            areaReportCampsList,
+            "No camps are assigned directly to this area."
+        );
+    } else {
+        for (const camp of report.camps) {
+            const card = document.createElement("article");
+            const copy = document.createElement("span");
+            const name = document.createElement("strong");
+            const detail = document.createElement("span");
+            card.className = "area-camp-report";
+            copy.className = "area-camp-copy";
+            name.textContent = camp.name;
+            detail.textContent = camp.current_occupancy + " sheltered of "
+                + camp.capacity + " places";
+            copy.appendChild(name);
+            copy.appendChild(detail);
+            card.appendChild(copy);
+            areaReportCampsList.appendChild(card);
+        }
+    }
+}
+
+
+function appendAreaEmptyCopy(container, text) {
+    const empty = document.createElement("p");
+    empty.className = "area-empty-copy";
+    empty.textContent = text;
+    container.appendChild(empty);
+}
+
+
+async function selectAreaNode(item) {
+    if (!item) {
+        return;
+    }
+    selectedAreaId = item.dataset.areaId;
+    for (const treeItem of areaTreeItems.values()) {
+        treeItem.setAttribute(
+            "aria-selected",
+            String(treeItem === item)
+        );
+    }
+    await loadAreaReport(selectedAreaId);
+}
+
+
+async function expandAreaAncestors(areaId) {
+    const record = areaTreeNodes.get(areaIdKey(areaId));
+    if (!record) {
+        return null;
+    }
+    const parentIds = [];
+    let parentId = record.parentId;
+    while (parentId !== null) {
+        parentIds.push(parentId);
+        const parentRecord = areaTreeNodes.get(areaIdKey(parentId));
+        if (!parentRecord) {
+            break;
+        }
+        parentId = parentRecord.parentId;
+    }
+    let index = parentIds.length - 1;
+    while (index >= 0) {
+        const parentItem = areaTreeItems.get(areaIdKey(parentIds[index]));
+        if (toggleAreaNode(parentItem, true, false)) {
+            await loadAreaReport(parentIds[index]);
+        }
+        index -= 1;
+    }
+    return areaTreeItems.get(areaIdKey(areaId));
+}
+
+
+function visibleAreaItems() {
+    const items = [];
+    for (const item of areaTreeItems.values()) {
+        if (!item.closest("[hidden]")) {
+            items.push(item);
+        }
+    }
+    return items;
+}
+
+
+function focusAreaItem(item) {
+    if (!item) {
+        return;
+    }
+    for (const treeItem of areaTreeItems.values()) {
+        treeItem.tabIndex = treeItem === item ? 0 : -1;
+    }
+    item.focus();
+}
+
+
+areaTreeElement.addEventListener("click", function (event) {
+    const item = event.target.closest('[role="treeitem"]');
+    if (!item) {
+        return;
+    }
+    const toggle = event.target.closest(".area-tree-toggle");
+    if (toggle && !toggle.disabled) {
+        const expand = !isAreaExpanded(item);
+        toggleAreaNode(item, expand, true);
+        if (expand) {
+            loadAreaReport(item.dataset.areaId);
+        }
+        return;
+    }
+    selectAreaNode(item);
+});
+
+
+areaTreeElement.addEventListener("keydown", function (event) {
+    const item = event.target.closest('[role="treeitem"]');
+    if (!item) {
+        return;
+    }
+    const items = visibleAreaItems();
+    const currentIndex = items.indexOf(item);
+    let target = null;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        let nextIndex = currentIndex + direction;
+        if (nextIndex < 0) {
+            nextIndex = 0;
+        }
+        if (nextIndex >= items.length) {
+            nextIndex = items.length - 1;
+        }
+        target = items[nextIndex];
+    } else if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        target = items[event.key === "Home" ? 0 : items.length - 1];
+    } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        const group = getAreaGroup(item);
+        if (group && !isAreaExpanded(item)) {
+            toggleAreaNode(item, true, true);
+            loadAreaReport(item.dataset.areaId);
+        } else if (group) {
+            target = group.querySelector('[role="treeitem"]');
+        }
+    } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        if (isAreaExpanded(item)) {
+            toggleAreaNode(item, false, true);
+        } else {
+            const parentGroup = item.parentElement.closest('[role="group"]');
+            if (parentGroup) {
+                target = parentGroup.parentElement;
+            }
+        }
+    } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectAreaNode(item);
+    }
+    if (target) {
+        focusAreaItem(target);
+    }
+});
+
+
+areaReportChildren.addEventListener("click", async function (event) {
+    const button = event.target.closest("[data-area-id]");
+    if (!button) {
+        return;
+    }
+    const item = await expandAreaAncestors(button.dataset.areaId);
+    if (item) {
+        focusAreaItem(item);
+        await selectAreaNode(item);
+    }
+});
+
+
+function setSelectOptions(selectElement, areas, includeNone, emptyLabel) {
+    const oldValue = selectElement.value;
+    selectElement.textContent = "";
+    if (includeNone) {
+        const noArea = document.createElement("option");
+        noArea.value = "";
+        noArea.textContent = emptyLabel;
+        selectElement.appendChild(noArea);
+    }
+    for (const area of areas) {
+        const option = document.createElement("option");
+        option.value = area.area_id;
+        option.textContent = area.path;
+        selectElement.appendChild(option);
+    }
+    selectElement.value = oldValue;
+    if (selectElement.selectedIndex < 0 && selectElement.options.length > 0) {
+        selectElement.selectedIndex = 0;
+    }
+}
+
+
+async function refreshAreaSelects() {
+    try {
+        const tehsilResponse = await fetch("/api/areas?level=TEHSIL");
+        const councilResponse = await fetch("/api/areas?level=UNION_COUNCIL");
+        const parentResponse = await fetch("/api/areas");
+        const tehsils = await tehsilResponse.json();
+        const councils = await councilResponse.json();
+        const allAreas = await parentResponse.json();
+        if (!tehsilResponse.ok || !councilResponse.ok || !parentResponse.ok) {
+            throw new Error("Could not load area choices");
+        }
+        const linkableAreas = tehsils.concat(councils);
+        setSelectOptions(areaCampSelect, linkableAreas, true, "No area");
+        setSelectOptions(requestAreaSelect, linkableAreas, true, "No area");
+        const parents = [];
+        for (const area of allAreas) {
+            if (area.level !== "UNION_COUNCIL") {
+                parents.push(area);
+            }
+        }
+        setSelectOptions(areaParentSelect, parents, false, "");
+        updateAreaLevel();
+    } catch (error) {
+        showMessage(areaMessage, error.message || "Could not load area choices", true);
+    }
+}
+
+
+function updateAreaLevel() {
+    let level = "";
+    for (const area of areaTreeNodes.values()) {
+        if (areaIdKey(area.node.area_id) === areaParentSelect.value) {
+            level = areaChildLevel(area.node.level);
+            break;
+        }
+    }
+    areaLevelInput.value = level;
+}
+
+
+areaParentSelect.addEventListener("change", updateAreaLevel);
+
+
+areaForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const parentId = Number(areaParentSelect.value);
+    const payload = {
+        name: areaNameInput.value.trim(),
+        level: areaLevelInput.value,
+        parent_id: parentId,
+    };
+    try {
+        const response = await fetch("/api/areas", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            showMessage(areaMessage, data.error, true);
+            return;
+        }
+        showMessage(areaMessage, "Area added successfully", false);
+        areaNameInput.value = "";
+        await refreshAreaData();
+        const item = await expandAreaAncestors(data.area_id);
+        if (item) {
+            await selectAreaNode(item);
+        }
+        if (typeof loadUndoHistory === "function") {
+            await loadUndoHistory();
+        }
+        if (typeof loadAuditEntries === "function") {
+            await loadAuditEntries();
+        }
+    } catch (error) {
+        showMessage(areaMessage, "Could not add area", true);
+    }
+});
+
+
+async function refreshAreaData() {
+    const expandedIds = [];
+    for (const item of areaTreeItems.values()) {
+        if (isAreaExpanded(item) && !item.closest("[hidden]")) {
+            expandedIds.push(item.dataset.areaId);
+        }
+    }
+    const selectedId = selectedAreaId;
+    areaReports.clear();
+    try {
+        const response = await fetch("/api/areas/tree");
+        const tree = await response.json();
+        if (!response.ok) {
+            throw new Error(tree.error || "Could not load area tree");
+        }
+        renderAreaTree(tree);
+        if (tree) {
+            if (expandedIds.length === 0) {
+                expandedIds.push(areaIdKey(tree.area_id));
+            }
+            for (const areaId of expandedIds) {
+                const item = areaTreeItems.get(areaIdKey(areaId));
+                if (item && toggleAreaNode(item, true, false)) {
+                    await loadAreaReport(areaId);
+                }
+            }
+            if (selectedId !== null && areaTreeItems.has(areaIdKey(selectedId))) {
+                const selected = await expandAreaAncestors(selectedId);
+                await selectAreaNode(selected);
+            } else {
+                const rootItem = areaTreeItems.get(areaIdKey(tree.area_id));
+                await selectAreaNode(rootItem);
+            }
+        } else {
+            selectedAreaId = null;
+            areaReportContent.hidden = true;
+            areaReportEmpty.hidden = false;
+        }
+        await refreshAreaSelects();
+        showMessage(areaMessage, "", false);
+    } catch (error) {
+        showMessage(areaMessage, error.message || "Could not load area tree", true);
+    }
+}
+
+
+refreshAreaData();

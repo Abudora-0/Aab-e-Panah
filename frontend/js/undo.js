@@ -87,6 +87,9 @@ undoButton.addEventListener("click", async function () {
             if (typeof refreshEvacueeCamp === "function") {
                 await refreshEvacueeCamp();
             }
+            if (typeof refreshAreaData === "function") {
+                await refreshAreaData();
+            }
             if (typeof loadCampSupplies === "function") {
                 await loadCampSupplies();
             }

@@ -95,6 +95,12 @@ function showWaitingRequests(requests) {
         needs.textContent = aidRequest.needs;
         ticket.appendChild(position);
         ticket.appendChild(title);
+        if (aidRequest.linked_area_name) {
+            const mappedArea = document.createElement("span");
+            mappedArea.className = "ticket-mapped-area";
+            mappedArea.textContent = "On map: " + aidRequest.linked_area_name;
+            ticket.appendChild(mappedArea);
+        }
         ticket.appendChild(needs);
         addSeverityMeter(ticket, Number(aidRequest.severity));
         requestLane.appendChild(ticket);
@@ -217,6 +223,10 @@ requestForm.addEventListener("submit", async function (event) {
         needs: formData.get("needs").trim(),
         severity: Number(formData.get("severity")),
     };
+    const areaId = formData.get("area_id");
+    if (areaId) {
+        requestData.area_id = Number(areaId);
+    }
     try {
         const response = await fetch("/api/requests", {
             method: "POST",
@@ -231,6 +241,9 @@ requestForm.addEventListener("submit", async function (event) {
         showMessage(requestMessage, "Request added successfully", false);
         requestForm.reset();
         await loadRequests();
+        if (typeof refreshAreaData === "function") {
+            await refreshAreaData();
+        }
         refreshOverview();
     } catch (error) {
         showMessage(requestMessage, "Could not add request", true);
@@ -267,6 +280,9 @@ serveButton.addEventListener("click", async function () {
         await animateFrontTicket();
         showMessage(requestMessage, "Request served successfully", false);
         await loadRequests();
+        if (typeof refreshAreaData === "function") {
+            await refreshAreaData();
+        }
         refreshOverview();
     } catch (error) {
         showMessage(requestMessage, "Could not serve request", true);

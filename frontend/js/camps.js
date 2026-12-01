@@ -69,6 +69,7 @@ function showCamps(camps) {
         const top = document.createElement("div");
         const title = document.createElement("h3");
         const district = document.createElement("p");
+        const area = document.createElement("p");
         const level = document.createElement("div");
         const percentText = document.createElement("span");
         const stats = document.createElement("div");
@@ -94,6 +95,10 @@ function showCamps(camps) {
         title.textContent = camp.name;
         district.className = "camp-district";
         district.textContent = camp.district;
+        area.className = "camp-area";
+        area.textContent = camp.area_name
+            ? "Mapped area: " + camp.area_name
+            : "";
         level.className = "camp-level";
         level.appendChild(makeIcon(levelIcon));
         const levelLabel = document.createElement("span");
@@ -116,6 +121,9 @@ function showCamps(camps) {
         stats.appendChild(free);
         card.appendChild(top);
         card.appendChild(district);
+        if (camp.area_name) {
+            card.appendChild(area);
+        }
         card.appendChild(level);
         card.appendChild(stats);
         campCards.appendChild(card);
@@ -175,6 +183,10 @@ campForm.addEventListener("submit", async function (event) {
         district: formData.get("district").trim(),
         capacity: Number(formData.get("capacity")),
     };
+    const areaId = formData.get("area_id");
+    if (areaId) {
+        camp.area_id = Number(areaId);
+    }
     try {
         const response = await fetch("/api/camps", {
             method: "POST",
@@ -198,6 +210,9 @@ campForm.addEventListener("submit", async function (event) {
         }
         if (typeof loadUndoHistory === "function") {
             await loadUndoHistory();
+        }
+        if (typeof refreshAreaData === "function") {
+            await refreshAreaData();
         }
         refreshOverview();
     } catch (error) {

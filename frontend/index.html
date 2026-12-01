@@ -59,6 +59,10 @@
             <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#tent-tree"></use></svg>
             <span>Camps</span>
         </a>
+        <a href="#areas" aria-label="Areas">
+            <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#network"></use></svg>
+            <span>Areas</span>
+        </a>
         <a href="#aid-requests" aria-label="Aid requests">
             <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#tickets"></use></svg>
             <span>Queue</span>
@@ -199,6 +203,80 @@
             <p id="camp-find-message" class="message" aria-live="polite"></p>
         </section>
 
+        <section id="areas" class="reveal-section" aria-labelledby="areas-title">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">On the map</p>
+                    <h2 id="areas-title">Area tree</h2>
+                    <p class="section-intro">Explore reports, camps, and requests from Pakistan down to each union council.</p>
+                </div>
+                <span class="live-label"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#network"></use></svg>General tree</span>
+            </div>
+            <p id="area-message" class="message" aria-live="polite"></p>
+            <div class="area-workspace">
+                <div class="area-tree-panel">
+                    <div class="subsection-heading">
+                        <div><p class="eyebrow">Administrative hierarchy</p><h3>Pakistan</h3></div>
+                    </div>
+                    <div id="area-tree" class="area-tree" role="tree" aria-label="Pakistan areas" tabindex="0">
+                        <p class="area-tree-loading">Loading areas...</p>
+                    </div>
+                </div>
+                <div class="area-report-panel" aria-live="polite">
+                    <div id="area-report-empty" class="empty-state">
+                        <h3>Select an area</h3>
+                        <p>Choose a node in the tree to view its report.</p>
+                    </div>
+                    <div id="area-report-content" hidden>
+                        <nav id="area-breadcrumbs" class="area-breadcrumbs" aria-label="Area breadcrumb"></nav>
+                        <div class="area-report-heading">
+                            <div>
+                                <p id="area-report-level" class="eyebrow"></p>
+                                <h3 id="area-report-title"></h3>
+                            </div>
+                            <span id="area-report-percent" class="area-report-percent">0%</span>
+                        </div>
+                        <div class="area-metrics">
+                            <article><span>Camps</span><strong id="area-report-camps">0</strong></article>
+                            <article><span>Sheltered</span><strong id="area-report-sheltered">0</strong></article>
+                            <article><span>Free places</span><strong id="area-report-free">0</strong></article>
+                            <article><span>Waiting requests</span><strong id="area-report-requests">0</strong></article>
+                        </div>
+                        <div class="area-occupancy-card">
+                            <div class="area-occupancy-track" id="area-occupancy-tank" role="img" aria-label="0 percent occupancy">
+                                <span id="area-occupancy-fill"></span>
+                            </div>
+                            <p><strong id="area-occupancy-copy">0%</strong> of mapped shelter capacity is occupied.</p>
+                        </div>
+                        <div class="area-report-subsection">
+                            <div class="subsection-heading"><div><p class="eyebrow">Highest occupancy first</p><h4>Children</h4></div></div>
+                            <div id="area-report-children" class="area-report-children"></div>
+                        </div>
+                        <div class="area-report-subsection">
+                            <div class="subsection-heading"><div><p class="eyebrow">Placed directly here</p><h4>Camps</h4></div></div>
+                            <div id="area-report-camps-list" class="area-report-camps"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <form id="area-form" class="form-panel area-create-form">
+                <h3><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#map-pin-plus"></use></svg>Add an area</h3>
+                <div class="field">
+                    <label class="select-label" for="area-parent">Parent area</label>
+                    <select id="area-parent" name="parent_id" required></select>
+                </div>
+                <div class="field">
+                    <input id="area-level" type="text" value="" placeholder=" " readonly>
+                    <label for="area-level">Level</label>
+                </div>
+                <div class="field">
+                    <input id="area-name" name="name" type="text" maxlength="100" placeholder=" " required>
+                    <label for="area-name">Area name</label>
+                </div>
+                <button class="primary-action" type="submit"><span>Add area</span></button>
+            </form>
+        </section>
+
         <section id="aid-requests" class="reveal-section" aria-labelledby="requests-title">
             <div class="section-heading">
                 <div>
@@ -228,6 +306,12 @@
                         <option value="3">3 · Moderate</option>
                         <option value="4">4 · High</option>
                         <option value="5">5 · Critical</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="select-label" for="request-area">Area on the map</label>
+                    <select id="request-area" name="area_id">
+                        <option value="">No area</option>
                     </select>
                 </div>
                 <button class="primary-action" type="submit">
@@ -476,6 +560,7 @@
                     <article><span class="structure-mark">O(n log n)</span><h3>Merge and quick sort</h3><p>Camp sorting supports both algorithms.</p></article>
                     <article><span class="structure-mark">1 → 5</span><h3>Counting sort</h3><p>Request urgency is grouped by severity.</p></article>
                     <article><span class="structure-mark">O(log n)</span><h3>Binary search</h3><p>Find a camp by name or free places.</p></article>
+                    <article><span class="structure-mark">TREE</span><h3>General tree</h3><p>Areas, reports and breadcrumbs</p></article>
                 </div>
             </div>
             <p class="footer-note">Field picture updates from the existing camps and aid request services.</p>
@@ -503,6 +588,12 @@
                 <input id="capacity" name="capacity" type="number" min="1" max="100000" step="1" placeholder=" " required>
                 <label for="capacity">Capacity, 1 to 100000</label>
             </div>
+            <div class="field">
+                <label class="select-label" for="camp-area">Area on the map</label>
+                <select id="camp-area" name="area_id">
+                    <option value="">No area</option>
+                </select>
+            </div>
             <div class="dialog-actions">
                 <button class="quiet-action" type="button" data-close-camp-form>Cancel</button>
                 <button class="primary-action" type="submit">
@@ -524,5 +615,6 @@
     <script src="/static/js/undo.js"></script>
     <script src="/static/js/evacuees.js"></script>
     <script src="/static/js/audit.js"></script>
+    <script src="/static/js/areas.js"></script>
 </body>
 </html>
