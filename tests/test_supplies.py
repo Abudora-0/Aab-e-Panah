@@ -44,14 +44,18 @@ def main():
             100,
         )
         first = supply_service.add_supply(test_camp_id, "Water", 10, 30)
-        second = supply_service.add_supply(test_camp_id, "Water", 5, 10)
-        third = supply_service.add_supply(test_camp_id, "Rice", 8, 90)
+        second = supply_service.add_supply(test_camp_id, "Water", 5, 5)
+        third = supply_service.add_supply(test_camp_id, "Rice", 8, 12)
         camp = supply_service.load_camp_with_supplies(test_camp_id)
         batches = camp.supply_list()
         check(
-            "supplies keep arrival order",
+            "supplies order by expiry",
             [batch.batch_id for batch in batches]
-            == [first.batch_id, second.batch_id, third.batch_id],
+            == [second.batch_id, third.batch_id, first.batch_id],
+        )
+        check(
+            "supply expiry order is 5, 12, 30",
+            [batch.expiry_days for batch in batches] == [5, 12, 30],
         )
 
         result = supply_service.issue_supplies(test_camp_id, "water", 7)

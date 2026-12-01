@@ -5,8 +5,8 @@ from backend.logging_tools.action_names import ActionNames
 from backend.models.supply_batch import SupplyBatch
 
 
-def get_expiry_days(batch):
-    return batch.expiry_days
+def get_supply_sort_key(batch):
+    return batch.expiry_days, batch.batch_id
 
 
 class SupplyService:
@@ -19,6 +19,7 @@ class SupplyService:
         if camp is None:
             return None
         batches = supply_repository.load_supplies_for_camp(camp_id)
+        batches = merge_sort(batches, get_supply_sort_key)
         for batch in batches:
             camp.add_supply(batch)
         return camp
@@ -68,7 +69,7 @@ class SupplyService:
             )
             return {"ok": False, "message": message}
 
-        matching = merge_sort(matching, get_expiry_days)
+        matching = merge_sort(matching, get_supply_sort_key)
         stored_item_name = matching[0].item_name
         remaining = amount
         updates = []
