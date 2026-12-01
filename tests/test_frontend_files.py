@@ -45,7 +45,11 @@ def check_vendor_files():
         "vendor/lucide/sprite.svg",
         "vendor/lucide/LICENSE",
         "vendor/fonts/bricolage-grotesque-latin-400-normal.woff2",
+        "vendor/fonts/bricolage-grotesque-latin-600-normal.woff2",
+        "vendor/fonts/bricolage-grotesque-latin-700-normal.woff2",
         "vendor/fonts/instrument-sans-latin-400-normal.woff2",
+        "vendor/fonts/instrument-sans-latin-600-normal.woff2",
+        "vendor/fonts/instrument-sans-latin-700-normal.woff2",
         "vendor/fonts/jetbrains-mono-latin-400-normal.woff2",
         "vendor/fonts/bricolage-grotesque-LICENSE",
         "vendor/fonts/instrument-sans-LICENSE",
@@ -117,6 +121,48 @@ def check_motion_and_focus_rules():
     return has_reduced_motion is not None and has_focus_visible
 
 
+def check_submit_loading_is_not_on_click():
+    content = (FRONTEND / "js" / "ui.js").read_text(encoding="utf-8")
+    click_start = content.find('document.addEventListener("click", function (event) {')
+    submit_start = content.find('document.addEventListener("submit", function (event) {')
+    if click_start == -1 or submit_start == -1 or submit_start <= click_start:
+        return False
+    click_listener = content[click_start:submit_start]
+    submit_end = content.find('}, true);', submit_start)
+    if submit_end == -1:
+        return False
+    submit_listener = content[submit_start:submit_end]
+    return (
+        "event.submitter" not in click_listener
+        and "button.type === \"submit\"" not in click_listener
+        and 'button[type="submit"]' not in click_listener
+        and "button.disabled = true" not in click_listener
+        and "event.submitter" in submit_listener
+        and "form.querySelector('button[type=\"submit\"]')" in submit_listener
+        and "beginAction(button)" in submit_listener
+    )
+
+
+def check_font_files_exist():
+    theme = (FRONTEND / "css" / "theme.css").read_text(encoding="utf-8")
+    font_urls = re.findall(
+        r'url\(["\']?(/static/vendor/fonts/[^"\')]+)',
+        theme,
+    )
+    if not font_urls:
+        return False
+    for url in font_urls:
+        relative_path = url.removeprefix("/static/")
+        if not (FRONTEND / relative_path).is_file():
+            return False
+    return True
+
+
+def check_supply_head_label_is_set_once():
+    supplies = (FRONTEND / "js" / "supplies.js").read_text(encoding="utf-8")
+    return supplies.count('textContent = "Issues first"') == 1
+
+
 def run_checks():
     checks = [
         check_linked_files(),
@@ -128,6 +174,9 @@ def run_checks():
         check_no_placeholder_logos(),
         check_empty_camps_message(),
         check_motion_and_focus_rules(),
+        check_submit_loading_is_not_on_click(),
+        check_font_files_exist(),
+        check_supply_head_label_is_set_once(),
     ]
     return len([check for check in checks if not check])
 

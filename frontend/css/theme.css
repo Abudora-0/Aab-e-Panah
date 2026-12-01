@@ -7,10 +7,42 @@
 }
 
 @font-face {
+    font-family: "Bricolage Grotesque";
+    src: url("/static/vendor/fonts/bricolage-grotesque-latin-600-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Bricolage Grotesque";
+    src: url("/static/vendor/fonts/bricolage-grotesque-latin-700-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
     font-family: "Instrument Sans";
     src: url("/static/vendor/fonts/instrument-sans-latin-400-normal.woff2") format("woff2");
     font-style: normal;
     font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Instrument Sans";
+    src: url("/static/vendor/fonts/instrument-sans-latin-600-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Instrument Sans";
+    src: url("/static/vendor/fonts/instrument-sans-latin-700-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 700;
     font-display: swap;
 }
 
@@ -35,6 +67,8 @@
     --color-ink: #1F2A33;
     --color-muted: #405461;
     --color-border: #BDD3DD;
+    --color-header-caption: #D7EDF3;
+    --color-footer-caption: #E2F0F4;
     --success-text: #17613B;
     --success-bg: #E4F3E9;
     --warning-text: #744700;
@@ -77,6 +111,8 @@
     --color-ink: #F2F8FA;
     --color-muted: #C0D4DC;
     --color-border: #31596A;
+    --color-header-caption: #F2F8FA;
+    --color-footer-caption: #F2F8FA;
     --success-text: #A7E4B8;
     --success-bg: #153D32;
     --warning-text: #FFD28B;
@@ -136,10 +172,16 @@ p {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
     font-family: var(--font-heading);
     font-weight: 400;
+    font-synthesis: none;
     letter-spacing: -0.035em;
+}
+
+body {
+    font-synthesis: none;
 }
 
 a {

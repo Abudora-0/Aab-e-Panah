@@ -48,8 +48,12 @@ function showWaitingRequests(requests) {
     requestLane.textContent = "";
     document.getElementById("waiting-empty").textContent = "";
     document.getElementById("waiting-empty").hidden = requests.length !== 0;
-    document.getElementById("queue-count").textContent =
-        requests.length + " in queue";
+    if (requests.length === 1) {
+        document.getElementById("queue-count").textContent = "1 call waiting";
+    } else {
+        document.getElementById("queue-count").textContent =
+            requests.length + " calls waiting";
+    }
 
     if (requests.length === 0) {
         const empty = document.getElementById("waiting-empty");
@@ -117,7 +121,11 @@ function showRankedRequests(requests) {
         heading.className = "bucket-heading";
         level.className = "bucket-level";
         level.textContent = severity;
-        count.textContent = matching.length + " calls";
+        if (matching.length === 1) {
+            count.textContent = "1 call";
+        } else {
+            count.textContent = matching.length + " calls";
+        }
         heading.appendChild(level);
         heading.appendChild(count);
         bucket.appendChild(heading);
