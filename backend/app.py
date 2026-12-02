@@ -8,6 +8,12 @@ from flask import Flask, jsonify, request, send_from_directory
 from backend.database.db_connection import get_connection, test_connection
 from backend.database import camp_repository
 from backend.database import request_repository
+from backend.services.road_service import (
+    RoadConflictError,
+    RoadNotFoundError,
+    RoadService,
+    RoadValidationError,
+)
 from backend.logging_tools.action_names import ActionNames
 from backend.logging_tools.app_logger import get_logger
 from backend.logging_tools.audit_logger import AuditLogger
@@ -37,8 +43,18 @@ audit_logger = AuditLogger()
 request_service = RequestService(audit_logger)
 undo_manager = UndoManager(audit_logger)
 area_service = AreaService()
-undo_service = UndoService(undo_manager, audit_logger, area_service)
 supply_service = SupplyService(undo_manager, audit_logger)
+road_service = RoadService(
+    area_service,
+    audit_logger=audit_logger,
+    undo_manager=undo_manager,
+)
+undo_service = UndoService(
+    undo_manager,
+    audit_logger,
+    area_service,
+    road_service,
+)
 
 
 def api_error_response(error):
@@ -261,6 +277,8 @@ def add_area():
             )
             return jsonify({"error": reason}), 400
         node = area_service.add_area(name, level, parent_id)
+        if level == "TEHSIL":
+            road_service.add_tehsil_node(node.area_id)
         details = name
         undo_manager.record_action(
             ActionNames.ADD_AREA,
@@ -321,6 +339,283 @@ def get_camps():
             str(error),
         )
         return jsonify({"error": "Could not load camps"}), 500
+
+
+def _area_path(area_id):
+    node = area_service.tree.find(area_id)
+    path = area_service.tree.path_from_root(area_id)
+    return {
+        "area_id": node.area_id,
+        "name": node.name,
+        "level": node.level,
+        "path": " / ".join(
+            item.name for item in path if item.level != "COUNTRY"
+        ),
+    }
+
+
+def _route_path(path):
+    result = []
+    for area_id in path:
+        node = area_service.tree.find(area_id)
+        result.append({"area_id": area_id, "name": node.name})
+    return result
+
+
+def _route_integer(value, label, minimum=1, maximum=None):
+    if isinstance(value, bool):
+        return None, label + " must be a whole number"
+    if isinstance(value, str) and not value.isdigit():
+        return None, label + " must be a whole number"
+    try:
+        number = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None, label + " must be a whole number"
+    if not isinstance(value, str) and number != value:
+        return None, label + " must be a whole number"
+    if number < minimum or (maximum is not None and number > maximum):
+        if maximum is None:
+            return None, label + " must be at least " + str(minimum)
+        return None, label + " must be from " + str(minimum) + " to " + str(maximum)
+    return number, None
+
+
+@app.route("/api/roads")
+def get_roads():
+    try:
+        roads = road_service.list_roads()
+        for road in roads:
+            road["area_a"] = _area_path(road["area_a_id"])
+            road["area_b"] = _area_path(road["area_b_id"])
+        return jsonify(roads)
+    except mysql.connector.Error as error:
+        logger.error("Could not load roads: %s", error)
+        return jsonify({"error": "Could not load roads"}), 500
+
+
+@app.route("/api/roads", methods=["POST"])
+def add_road():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request must contain JSON data"}), 400
+    from_id, reason = _route_integer(data.get("from_area_id"), "From area id")
+    if reason is not None:
+        return jsonify({"error": reason}), 400
+    to_id, reason = _route_integer(data.get("to_area_id"), "To area id")
+    if reason is not None:
+        return jsonify({"error": reason}), 400
+    distance, reason = _route_integer(
+        data.get("distance_km"),
+        "Distance",
+        1,
+        2000,
+    )
+    if reason is not None:
+        return jsonify({"error": reason}), 400
+    try:
+        area_service.ensure_loaded()
+        if area_service.tree.find(from_id) is None or area_service.tree.find(to_id) is None:
+            return jsonify({"error": "Area not found"}), 404
+        road = road_service.add_road(from_id, to_id, distance)
+        road["area_a"] = _area_path(road["area_a_id"])
+        road["area_b"] = _area_path(road["area_b_id"])
+        return jsonify(road), 201
+    except RoadNotFoundError as error:
+        return jsonify({"error": str(error)}), 404
+    except RoadValidationError as error:
+        return jsonify({"error": str(error)}), 400
+    except RoadConflictError as error:
+        return jsonify({"error": str(error)}), 409
+    except mysql.connector.Error as error:
+        if getattr(error, "errno", None) == 1062:
+            return jsonify({"error": "A road already connects these tehsils"}), 409
+        logger.error("Could not add road: %s", error)
+        return jsonify({"error": "Could not add road"}), 500
+
+
+def update_road_status(road_id, status):
+    try:
+        if status == "FLOODED":
+            road = road_service.block_road(road_id)
+        else:
+            road = road_service.open_road(road_id)
+        road["area_a"] = _area_path(road["area_a_id"])
+        road["area_b"] = _area_path(road["area_b_id"])
+        return jsonify(road)
+    except RoadNotFoundError as error:
+        return jsonify({"error": str(error)}), 404
+    except RoadConflictError as error:
+        return jsonify({"error": str(error)}), 409
+    except mysql.connector.Error as error:
+        logger.error("Could not update road: %s", error)
+        return jsonify({"error": "Could not update road"}), 500
+
+
+@app.route("/api/roads/<int:road_id>/block", methods=["POST"])
+def block_road(road_id):
+    return update_road_status(road_id, "FLOODED")
+
+
+@app.route("/api/roads/<int:road_id>/open", methods=["POST"])
+def open_road(road_id):
+    return update_road_status(road_id, "OPEN")
+
+
+def _route_area_query():
+    from_text = request.args.get("from")
+    if from_text is None:
+        return None, None, ({"error": "from must be a whole number"}, 400)
+    to_text = request.args.get("to")
+    if to_text is None:
+        return None, None, ({"error": "to must be a whole number"}, 400)
+    from_id, reason = _route_integer(from_text, "from")
+    if reason is not None:
+        return None, None, ({"error": reason}, 400)
+    to_id, reason = _route_integer(to_text, "to")
+    if reason is not None:
+        return None, None, ({"error": reason}, 400)
+    return from_id, to_id, None
+
+
+@app.route("/api/routes/safe")
+def get_safe_routes():
+    from_id, to_id, error_response = _route_area_query()
+    if error_response is not None:
+        return jsonify(error_response[0]), error_response[1]
+    try:
+        area_service.ensure_loaded()
+        from_node = area_service.tree.find(from_id)
+        to_node = area_service.tree.find(to_id)
+        if from_node is None or to_node is None:
+            return jsonify({"error": "Area not found"}), 404
+        if from_node.level not in ("TEHSIL", "UNION_COUNCIL") or to_node.level not in (
+            "TEHSIL",
+            "UNION_COUNCIL",
+        ):
+            return jsonify({"error": "Area must be a tehsil or union council"}), 400
+        routes = road_service.safe_routes(from_id, to_id)
+        same_route = (
+            routes["fewest_roads"] is not None
+            and routes["fewest_roads"][0] == routes["shortest_distance"][0]
+        )
+        response = {
+            "from": _area_path(from_id),
+            "to": _area_path(to_id),
+            "fewest_roads": {
+                "found": False,
+                "roads": 0,
+                "km": 0,
+                "path": [],
+            },
+            "shortest_distance": {
+                "found": False,
+                "roads": 0,
+                "km": 0,
+                "path": [],
+            },
+            "same_route": same_route,
+        }
+        if routes["fewest_roads"] is None:
+            reason = "Flooded roads cut the journey"
+            response["fewest_roads"]["message"] = reason
+            response["shortest_distance"]["message"] = reason
+        else:
+            for key in ("fewest_roads", "shortest_distance"):
+                path, roads, km = routes[key]
+                response[key] = {
+                    "found": True,
+                    "roads": roads,
+                    "km": km,
+                    "path": _route_path(path),
+                }
+        audit_logger.log_action(
+            "admin",
+            ActionNames.RUN_ROUTE,
+            str(from_id) + " to " + str(to_id),
+            "Safe route search",
+        )
+        return jsonify(response)
+    except RoadNotFoundError as error:
+        return jsonify({"error": str(error)}), 404
+    except RoadValidationError as error:
+        return jsonify({"error": str(error)}), 400
+    except mysql.connector.Error as error:
+        logger.error("Could not find safe route: %s", error)
+        return jsonify({"error": "Could not find safe route"}), 500
+
+
+@app.route("/api/routes/nearest-camp")
+def get_nearest_camp_route():
+    from_text = request.args.get("from")
+    people_text = request.args.get("people")
+    if from_text is None or people_text is None:
+        return jsonify({"error": "from and people are required"}), 400
+    from_id, reason = _route_integer(from_text, "from")
+    if reason is not None:
+        return jsonify({"error": reason}), 400
+    people, reason = _route_integer(people_text, "people", 1, 100000)
+    if reason is not None:
+        return jsonify({"error": reason}), 400
+    try:
+        area_service.ensure_loaded()
+        from_node = area_service.tree.find(from_id)
+        if from_node is None:
+            return jsonify({"error": "Area not found"}), 404
+        if from_node.level not in ("TEHSIL", "UNION_COUNCIL"):
+            return jsonify({"error": "Area must be a tehsil or union council"}), 400
+        result, camps_without_area, has_room = road_service.nearest_camp(
+            from_id,
+            people,
+        )
+        audit_logger.log_action(
+            "admin",
+            ActionNames.RUN_ROUTE,
+            str(from_id),
+            "Nearest camp route search",
+        )
+        if result is None:
+            if has_room:
+                reason = "No camp with enough room is reachable over open roads"
+            else:
+                reason = "No camp has enough room"
+            if camps_without_area:
+                reason += "; camps without an area are ignored"
+            return jsonify({"found": False, "message": reason})
+        camp, path, km = result
+        return jsonify(
+            {
+                "found": True,
+                "camp": {
+                    "id": camp["camp_id"],
+                    "name": camp["name"],
+                    "free_space": camp["free_space"],
+                },
+                "roads": len(path) - 1,
+                "km": km,
+                "path": _route_path(path),
+                "message": (
+                    "Camps without an area are ignored"
+                    if camps_without_area else ""
+                ),
+            }
+        )
+    except RoadNotFoundError as error:
+        return jsonify({"error": str(error)}), 404
+    except RoadValidationError as error:
+        return jsonify({"error": str(error)}), 400
+    except mysql.connector.Error as error:
+        logger.error("Could not find nearest camp route: %s", error)
+        return jsonify({"error": "Could not find nearest camp"}), 500
+
+
+@app.route("/api/roads/cut-off")
+def get_cut_off_areas():
+    try:
+        areas = road_service.cut_off_areas()
+        return jsonify({"count": len(areas), "areas": areas})
+    except mysql.connector.Error as error:
+        logger.error("Could not load cut-off areas: %s", error)
+        return jsonify({"error": "Could not load cut-off areas"}), 500
 
 
 @app.route("/api/camps", methods=["POST"])

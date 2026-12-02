@@ -1,6 +1,7 @@
 DROP TABLE IF EXISTS supply_batches;
 DROP TABLE IF EXISTS aid_requests;
 DROP TABLE IF EXISTS camps;
+DROP TABLE IF EXISTS roads;
 DROP TABLE IF EXISTS areas;
 
 CREATE TABLE areas (
@@ -21,6 +22,17 @@ CREATE TABLE camps (
     area_id INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (area_id) REFERENCES areas(area_id) ON DELETE SET NULL
+);
+
+CREATE TABLE roads (
+    road_id INT AUTO_INCREMENT PRIMARY KEY,
+    area_a_id INT NOT NULL,
+    area_b_id INT NOT NULL,
+    distance_km INT NOT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'OPEN',
+    UNIQUE (area_a_id, area_b_id),
+    FOREIGN KEY (area_a_id) REFERENCES areas(area_id) ON DELETE CASCADE,
+    FOREIGN KEY (area_b_id) REFERENCES areas(area_id) ON DELETE CASCADE
 );
 
 CREATE TABLE aid_requests (

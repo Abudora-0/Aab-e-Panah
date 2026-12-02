@@ -7,10 +7,17 @@ from backend.logging_tools.action_names import ActionNames
 
 
 class UndoService:
-    def __init__(self, undo_manager, audit_logger, area_service=None):
+    def __init__(
+        self,
+        undo_manager,
+        audit_logger,
+        area_service=None,
+        road_service=None,
+    ):
         self.undo_manager = undo_manager
         self.audit_logger = audit_logger
         self.area_service = area_service
+        self.road_service = road_service
 
     def perform_undo(self):
         record = self.undo_manager.peek_last()
@@ -34,11 +41,21 @@ class UndoService:
             )
         if action_name == ActionNames.ADD_AREA:
             return self._undo_area(record)
+        if action_name == ActionNames.ADD_ROAD:
+            return self._undo_road_add(record)
+        if action_name == ActionNames.BLOCK_ROAD:
+            return self._undo_road_status(record, "OPEN", "blocked")
+        if action_name == ActionNames.UNBLOCK_ROAD:
+            return self._undo_road_status(record, "FLOODED", "opened")
         self.undo_manager.undo_last()
         return {"message": "This action cannot be undone"}
 
     def _undo_area(self, record):
         target = int(record["target"])
+        area_node = None
+        if self.area_service is not None:
+            self.area_service.ensure_loaded()
+            area_node = self.area_service.tree.find(target)
         try:
             deleted = area_repository.delete_area(target)
         except mysql.connector.Error as error:
@@ -52,6 +69,9 @@ class UndoService:
 
         if self.area_service is not None:
             self.area_service.remove_leaf(target)
+        if (self.road_service is not None and area_node is not None
+                and area_node.level == "TEHSIL"):
+            self.road_service.remove_tehsil_node(target)
         self.undo_manager.undo_last()
         if deleted:
             return {"message": "Undid: added area " + record["details"]}
@@ -73,3 +93,39 @@ class UndoService:
         if deleted:
             return {"message": success_prefix + record["details"]}
         return {"message": gone_message}
+
+    def _undo_road_add(self, record):
+        target = int(record["target"])
+        try:
+            if self.road_service is None:
+                raise RuntimeError("Road service is unavailable")
+            self.road_service.delete_road(target)
+        except mysql.connector.Error as error:
+            self.audit_logger.log_error(
+                "admin",
+                ActionNames.UNDO_ACTION,
+                record["target"],
+                str(error),
+            )
+            raise
+        self.undo_manager.undo_last()
+        return {"message": "Undid: added road " + record["details"]}
+
+    def _undo_road_status(self, record, status, action_text):
+        target = int(record["target"])
+        try:
+            if self.road_service is None:
+                raise RuntimeError("Road service is unavailable")
+            self.road_service.set_road_status(target, status)
+        except mysql.connector.Error as error:
+            self.audit_logger.log_error(
+                "admin",
+                ActionNames.UNDO_ACTION,
+                record["target"],
+                str(error),
+            )
+            raise
+        self.undo_manager.undo_last()
+        return {
+            "message": "Undid: " + action_text + " road " + record["details"]
+        }

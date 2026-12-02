@@ -43,7 +43,7 @@ def run_sql_file(file_name):
 def main():
     try:
         print(
-            "Warning: setup clears all tables and loads dummy data. "
+            "Warning: setup clears all tables, including roads, and loads sample data. "
             "Existing database data will be lost."
         )
         answer = input("Type YES to continue: ")

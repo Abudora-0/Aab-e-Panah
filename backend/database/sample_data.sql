@@ -1,6 +1,7 @@
 DELETE FROM supply_batches;
 DELETE FROM aid_requests;
 DELETE FROM camps;
+DELETE FROM roads;
 DELETE FROM areas WHERE level = 'UNION_COUNCIL';
 DELETE FROM areas WHERE level = 'TEHSIL';
 DELETE FROM areas WHERE level = 'DISTRICT';
@@ -173,6 +174,118 @@ FROM areas WHERE name = 'Johi' AND level = 'TEHSIL';
 INSERT INTO areas (name, level, parent_id)
 SELECT 'Johi UC-2', 'UNION_COUNCIL', area_id
 FROM areas WHERE name = 'Johi' AND level = 'TEHSIL';
+
+-- sample road network, distances are approximate and for demonstration only
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 18, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Charsadda' AND a.level = 'TEHSIL'
+AND b.name = 'Tangi' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 22, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Charsadda' AND a.level = 'TEHSIL'
+AND b.name = 'Shabqadar' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 25, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Tangi' AND a.level = 'TEHSIL'
+AND b.name = 'Shabqadar' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 30, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Charsadda' AND a.level = 'TEHSIL'
+AND b.name = 'Nowshera' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 14, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Nowshera' AND a.level = 'TEHSIL'
+AND b.name = 'Pabbi' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 28, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Nowshera' AND a.level = 'TEHSIL'
+AND b.name = 'Jehangira' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 35, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Pabbi' AND a.level = 'TEHSIL'
+AND b.name = 'Jehangira' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 90, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Charsadda' AND a.level = 'TEHSIL'
+AND b.name = 'Pabbi' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 45, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Rajanpur' AND a.level = 'TEHSIL'
+AND b.name = 'Jampur' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 60, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Rajanpur' AND a.level = 'TEHSIL'
+AND b.name = 'Rojhan' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 95, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Jampur' AND a.level = 'TEHSIL'
+AND b.name = 'Rojhan' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 38, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Jacobabad' AND a.level = 'TEHSIL'
+AND b.name = 'Thul' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 42, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Jacobabad' AND a.level = 'TEHSIL'
+AND b.name = 'Garhi Khairo' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 55, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Thul' AND a.level = 'TEHSIL'
+AND b.name = 'Garhi Khairo' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 52, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Dadu' AND a.level = 'TEHSIL'
+AND b.name = 'Mehar' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 48, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Dadu' AND a.level = 'TEHSIL'
+AND b.name = 'Johi' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 70, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Mehar' AND a.level = 'TEHSIL'
+AND b.name = 'Johi' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 120, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Rojhan' AND a.level = 'TEHSIL'
+AND b.name = 'Jacobabad' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 140, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Rajanpur' AND a.level = 'TEHSIL'
+AND b.name = 'Thul' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 160, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Garhi Khairo' AND a.level = 'TEHSIL'
+AND b.name = 'Mehar' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 520, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Nowshera' AND a.level = 'TEHSIL'
+AND b.name = 'Jampur' AND b.level = 'TEHSIL';
+INSERT INTO roads (area_a_id, area_b_id, distance_km, status)
+SELECT LEAST(a.area_id, b.area_id), GREATEST(a.area_id, b.area_id), 560, 'OPEN'
+FROM areas a JOIN areas b
+WHERE a.name = 'Pabbi' AND a.level = 'TEHSIL'
+AND b.name = 'Rajanpur' AND b.level = 'TEHSIL';
 
 INSERT INTO camps (name, district, capacity, area_id)
 SELECT 'Dadu Relief Camp', 'Dadu', 500, area_id FROM areas
