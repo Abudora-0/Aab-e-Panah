@@ -42,6 +42,9 @@ async function changeOccupancy(path, inputId) {
             if (typeof refreshAreaData === "function") {
                 await refreshAreaData();
             }
+            if (typeof refreshRoadData === "function") {
+                await refreshRoadData();
+            }
             refreshOverview();
             if (typeof loadAuditEntries === "function") {
                 await loadAuditEntries();

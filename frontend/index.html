@@ -63,6 +63,10 @@
             <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#network"></use></svg>
             <span>Areas</span>
         </a>
+        <a href="#roads" aria-label="Roads">
+            <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#route"></use></svg>
+            <span>Roads</span>
+        </a>
         <a href="#aid-requests" aria-label="Aid requests">
             <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#tickets"></use></svg>
             <span>Queue</span>
@@ -118,6 +122,18 @@
                     <p>Waiting requests</p>
                     <strong id="overview-waiting" class="metric-value">0</strong>
                     <span class="metric-note">aid calls in queue</span>
+                </article>
+                <article class="metric-card metric-roads">
+                    <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#waves"></use></svg></span>
+                    <p>Flooded roads</p>
+                    <strong id="overview-flooded-roads" class="metric-value">0</strong>
+                    <span class="metric-note">routes blocked by water</span>
+                </article>
+                <article class="metric-card metric-cutoff">
+                    <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#triangle-alert"></use></svg></span>
+                    <p>Cut off areas</p>
+                    <strong id="overview-cutoff-areas" class="metric-value">0</strong>
+                    <span class="metric-note">without a camp route</span>
                 </article>
                 <article class="occupancy-card" aria-label="Overall camp occupancy">
                     <div class="occupancy-gauge" id="occupancy-gauge" role="img" aria-label="0 percent occupancy">
@@ -218,7 +234,7 @@
                     <div class="subsection-heading">
                         <div><p class="eyebrow">Administrative hierarchy</p><h3>Pakistan</h3></div>
                     </div>
-                    <div id="area-tree" class="area-tree" role="tree" aria-label="Pakistan areas" tabindex="0">
+                    <div id="area-tree" class="area-tree" role="tree" aria-label="Pakistan areas">
                         <p class="area-tree-loading">Loading areas...</p>
                     </div>
                 </div>
@@ -270,11 +286,114 @@
                     <label for="area-level">Level</label>
                 </div>
                 <div class="field">
-                    <input id="area-name" name="name" type="text" maxlength="100" placeholder=" " required>
-                    <label for="area-name">Area name</label>
+                    <input id="new-area-name" name="name" type="text" maxlength="100" placeholder=" " required>
+                    <label for="new-area-name">Area name</label>
                 </div>
                 <button class="primary-action" type="submit"><span>Add area</span></button>
             </form>
+        </section>
+
+        <section id="roads" class="reveal-section" aria-labelledby="roads-title">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Safe passage</p>
+                    <h2 id="roads-title">Road network</h2>
+                    <p class="section-intro">Track flood conditions and compare safe paths between tehsils and union councils.</p>
+                </div>
+                <span class="live-label"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#route"></use></svg>Live road graph</span>
+            </div>
+            <p id="road-message" class="message" aria-live="polite"></p>
+            <div class="road-map-layout">
+                <div class="road-map-card">
+                    <div class="subsection-heading">
+                        <div><p class="eyebrow">Pakistan, simplified</p><h3>Route map</h3></div>
+                        <span id="road-map-count" class="section-note">Loading roads</span>
+                    </div>
+                    <div id="road-map-scroller" class="road-map-scroller" role="region" aria-label="Scrollable road route map" tabindex="0">
+                        <svg id="road-map" viewBox="0 0 1000 700" role="group" aria-label="Tehsil road network map"></svg>
+                    </div>
+                    <div class="road-map-legend" aria-label="Map legend">
+                        <span><i class="legend-dot province-kp"></i>Khyber Pakhtunkhwa</span>
+                        <span><i class="legend-dot province-punjab"></i>Punjab</span>
+                        <span><i class="legend-dot province-sindh"></i>Sindh</span>
+                        <span><i class="legend-line"></i>Open road</span>
+                        <span><i class="legend-line is-flooded"></i>Flooded road</span>
+                        <span><i class="legend-ring"></i>Camp occupancy</span>
+                    </div>
+                </div>
+                <aside id="road-detail" class="road-detail-panel" aria-live="polite">
+                    <div class="empty-state">
+                        <h3>Select a road</h3>
+                        <p>Choose a road line on the map to inspect its status.</p>
+                    </div>
+                </aside>
+            </div>
+
+            <div class="route-finder-card">
+                <div class="subsection-heading">
+                    <div><p class="eyebrow">Find a safe path</p><h3>Route finder</h3></div>
+                </div>
+                <div class="route-mode-switch" role="group" aria-label="Route destination mode">
+                    <button id="route-mode-place" type="button" class="view-button is-selected" aria-pressed="true">To a place</button>
+                    <button id="route-mode-camp" type="button" class="view-button" aria-pressed="false">Nearest camp with room</button>
+                </div>
+                <form id="route-form" class="route-form">
+                    <div class="field">
+                        <label class="select-label" for="route-from">From</label>
+                        <select id="route-from" required></select>
+                    </div>
+                    <div class="field" id="route-to-field">
+                        <label class="select-label" for="route-to">To</label>
+                        <select id="route-to" required></select>
+                    </div>
+                    <div class="field route-people-field" id="route-people-field" hidden>
+                        <label for="route-people">People</label>
+                        <input id="route-people" type="number" min="1" max="100000" value="1" required>
+                    </div>
+                    <button id="find-route-button" class="primary-action" type="submit">
+                        <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#search"></use></svg>
+                        <span>Find route</span>
+                    </button>
+                </form>
+                <p id="route-result-message" class="message" aria-live="polite"></p>
+                <div id="route-results" class="route-results" hidden>
+                    <article id="fewest-route-card" class="route-result-card route-fewest-card"></article>
+                    <article id="shortest-route-card" class="route-result-card route-shortest-card"></article>
+                </div>
+            </div>
+
+            <div class="road-lower-grid">
+                <div class="cutoff-panel">
+                    <div class="subsection-heading">
+                        <div><p class="eyebrow">Reachable shelter</p><h3>Cut off areas</h3></div>
+                        <span id="cutoff-count" class="queue-count">0 areas</span>
+                    </div>
+                    <div id="cutoff-areas" class="cutoff-chips" aria-live="polite"></div>
+                </div>
+                <div class="roads-panel">
+                    <div class="subsection-heading">
+                        <div><p class="eyebrow">Road condition</p><h3>Roads</h3></div>
+                        <span id="roads-count" class="queue-count">0 roads</span>
+                    </div>
+                    <div id="road-list" class="road-list" aria-live="polite"></div>
+                    <form id="add-road-form" class="form-panel add-road-form">
+                        <h3><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#route"></use></svg>Add a road</h3>
+                        <div class="field">
+                            <label class="select-label" for="new-road-from">From tehsil</label>
+                            <select id="new-road-from" required></select>
+                        </div>
+                        <div class="field">
+                            <label class="select-label" for="new-road-to">To tehsil</label>
+                            <select id="new-road-to" required></select>
+                        </div>
+                        <div class="field">
+                            <label for="new-road-distance">Distance in km</label>
+                            <input id="new-road-distance" type="number" min="1" max="2000" value="1" required>
+                        </div>
+                        <button class="primary-action" type="submit"><span>Add road</span></button>
+                    </form>
+                </div>
+            </div>
         </section>
 
         <section id="aid-requests" class="reveal-section" aria-labelledby="requests-title">
@@ -561,6 +680,9 @@
                     <article><span class="structure-mark">1 → 5</span><h3>Counting sort</h3><p>Request urgency is grouped by severity.</p></article>
                     <article><span class="structure-mark">O(log n)</span><h3>Binary search</h3><p>Find a camp by name or free places.</p></article>
                     <article><span class="structure-mark">TREE</span><h3>General tree</h3><p>Areas, reports and breadcrumbs</p></article>
+                    <article><span class="structure-mark">GRAPH</span><h3>Road graph</h3><p>Road connections use an adjacency list.</p></article>
+                    <article><span class="structure-mark">BFS</span><h3>Breadth first search</h3><p>Finds a route with the fewest roads.</p></article>
+                    <article><span class="structure-mark">Dijkstra</span><h3>Dijkstra and min heap</h3><p>Finds the shortest distance by road.</p></article>
                 </div>
             </div>
             <p class="footer-note">Field picture updates from the existing camps and aid request services.</p>
@@ -616,5 +738,6 @@
     <script src="/static/js/evacuees.js"></script>
     <script src="/static/js/audit.js"></script>
     <script src="/static/js/areas.js"></script>
+    <script src="/static/js/roads.js"></script>
 </body>
 </html>

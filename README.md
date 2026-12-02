@@ -83,6 +83,11 @@ requests, with occupancy reports, ranked child areas, and breadcrumbs. Rerun
 `backend/database/setup_db.py` to create the area tables and reload the sample
 tree. Setup clears all tables and reloads dummy data.
 
+The road graph stores two-way tehsil roads in adjacency lists and compares
+fewest-road routes with breadth first search against shortest-distance routes
+with Dijkstra and a hand-built min heap. Rerun `backend/database/setup_db.py` to
+create the roads table and reload the sample road network.
+
 Open the displayed Flask address in a browser. Use the camps controls to sort
 by name, capacity, or free space with merge sort or quick sort. Use either
 camp search form to find a camp. The aid requests page shows arrival order,

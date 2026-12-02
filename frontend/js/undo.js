@@ -90,6 +90,9 @@ undoButton.addEventListener("click", async function () {
             if (typeof refreshAreaData === "function") {
                 await refreshAreaData();
             }
+            if (typeof refreshRoadData === "function") {
+                await refreshRoadData();
+            }
             if (typeof loadCampSupplies === "function") {
                 await loadCampSupplies();
             }

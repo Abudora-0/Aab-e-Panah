@@ -73,6 +73,12 @@ def check_no_placeholder_logos():
     return "logo.svg" not in html and "favicon.svg" not in html
 
 
+def check_unique_ids():
+    html = INDEX.read_text(encoding="utf-8")
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    return len(ids) == len(set(ids))
+
+
 def check_empty_camps_message():
     for script in (FRONTEND / "js").glob("*.js"):
         content = script.read_text(encoding="utf-8")
@@ -172,6 +178,7 @@ def check_area_section_files_and_ids():
         "area-form",
         "area-parent",
         "area-level",
+        "new-area-name",
         "area-name",
         "camp-area",
         "request-area",
@@ -192,6 +199,7 @@ def run_checks():
         check_no_external_links(),
         check_vendor_files(),
         check_script_ids(),
+        check_unique_ids(),
         check_no_inner_html(),
         check_image_alt_text(),
         check_no_placeholder_logos(),

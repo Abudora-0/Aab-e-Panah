@@ -214,6 +214,9 @@ campForm.addEventListener("submit", async function (event) {
         if (typeof refreshAreaData === "function") {
             await refreshAreaData();
         }
+        if (typeof refreshRoadData === "function") {
+            await refreshRoadData();
+        }
         refreshOverview();
     } catch (error) {
         showMessage(campMessage, "Could not add camp", true);

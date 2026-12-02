@@ -2596,7 +2596,7 @@ td:nth-child(n+3) {
     }
 
     .depth-nav {
-        grid-template-columns: repeat(8, minmax(0, 1fr));
+        grid-template-columns: repeat(9, minmax(0, 1fr));
         padding-right: 4px;
         padding-left: 4px;
     }
@@ -2919,7 +2919,7 @@ td:nth-child(n+3) {
 
 @media (max-width: 850px) {
     .depth-nav {
-        grid-template-columns: repeat(8, minmax(0, 1fr));
+        grid-template-columns: repeat(9, minmax(0, 1fr));
     }
 
     .area-workspace {
@@ -2967,5 +2967,587 @@ td:nth-child(n+3) {
 
     .area-report-heading {
         align-items: flex-start;
+    }
+}
+
+.road-map-layout,
+.road-lower-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(220px, 0.65fr);
+    gap: 14px;
+    min-width: 0;
+}
+
+.road-map-card,
+.road-detail-panel,
+.route-finder-card,
+.cutoff-panel,
+.roads-panel {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-foam);
+}
+
+.road-map-card .subsection-heading,
+.cutoff-panel .subsection-heading,
+.roads-panel .subsection-heading {
+    margin-bottom: 12px;
+}
+
+.road-map-card h3,
+.road-detail-panel h3,
+.route-finder-card h3,
+.cutoff-panel h3,
+.roads-panel h3 {
+    margin-bottom: 0;
+}
+
+.road-map-scroller {
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    background: var(--color-surface);
+    overscroll-behavior: contain;
+    touch-action: pan-x pan-y pinch-zoom;
+}
+
+.road-map-scroller:focus-visible {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 3px;
+}
+
+#road-map {
+    display: block;
+    width: 100%;
+    min-width: 680px;
+    height: auto;
+    font-family: var(--font-heading);
+}
+
+.map-water {
+    fill: var(--color-surface);
+}
+
+.map-wave {
+    fill: none;
+    stroke: color-mix(in srgb, var(--color-secondary) 18%, transparent);
+    stroke-width: 1.4;
+}
+
+.map-district-label {
+    fill: var(--color-muted);
+    font-size: 15px;
+    font-weight: 600;
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.map-road {
+    cursor: pointer;
+}
+
+.map-road-line {
+    fill: none;
+    stroke: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-road.is-flooded .map-road-line {
+    stroke: var(--danger-text);
+    stroke-dasharray: 6 5;
+    stroke-width: 2.5;
+}
+
+.map-road:hover .map-road-line,
+.map-road:focus-visible .map-road-line,
+.map-road.is-selected .map-road-line {
+    stroke: var(--color-primary);
+    stroke-width: 4;
+}
+
+.map-road.is-flooded:hover .map-road-line,
+.map-road.is-flooded:focus-visible .map-road-line,
+.map-road.is-flooded.is-selected .map-road-line {
+    stroke: var(--danger-text);
+}
+
+.map-road:focus-visible {
+    outline: none;
+    filter: drop-shadow(0 0 3px var(--color-accent));
+}
+
+.map-road-km {
+    fill: var(--color-primary);
+    stroke: var(--color-card);
+    stroke-width: 4px;
+    paint-order: stroke;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.map-road:hover .map-road-km,
+.map-road:focus-visible .map-road-km {
+    opacity: 1;
+}
+
+.map-flood-symbol {
+    fill: var(--danger-text);
+    font-size: 18px;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.map-node {
+    cursor: pointer;
+}
+
+.map-node:focus-visible {
+    outline: none;
+    filter: drop-shadow(0 0 3px var(--color-accent));
+}
+
+.map-node:focus-visible .map-node-circle,
+.map-node:hover .map-node-circle {
+    stroke: var(--color-ink);
+    stroke-width: 4;
+}
+
+.map-node-circle {
+    stroke: var(--color-card);
+    stroke-width: 2.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.province-kp .map-node-circle {
+    fill: #298c9b;
+}
+
+.province-punjab .map-node-circle {
+    fill: #d29a3d;
+}
+
+.province-sindh .map-node-circle {
+    fill: #8d78ba;
+}
+
+.map-camp-ring {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-camp-house {
+    fill: var(--color-card);
+    stroke: var(--color-deep);
+    stroke-linejoin: round;
+    stroke-width: 1;
+    pointer-events: none;
+}
+
+.map-node-label {
+    fill: var(--color-ink);
+    stroke: var(--color-card);
+    stroke-width: 3px;
+    paint-order: stroke;
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.map-route-line {
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 5;
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
+}
+
+.route-shortest {
+    stroke: var(--color-accent);
+}
+
+.route-fewest {
+    stroke: #158b85;
+}
+
+.route-same {
+    stroke: #158b85;
+    stroke-width: 6;
+}
+
+.road-map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 12px;
+    color: var(--color-muted);
+    font-size: 0.78rem;
+}
+
+.road-map-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legend-dot,
+.legend-ring,
+.legend-line {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #298c9b;
+}
+
+.legend-dot.province-punjab {
+    background: #d29a3d;
+}
+
+.legend-dot.province-sindh {
+    background: #8d78ba;
+}
+
+.legend-ring {
+    border: 2px solid var(--color-accent);
+    background: transparent;
+}
+
+.legend-line {
+    width: 17px;
+    height: 2px;
+    border-radius: 0;
+    background: var(--color-primary);
+}
+
+.legend-line.is-flooded {
+    background: repeating-linear-gradient(
+        90deg,
+        var(--danger-text) 0 4px,
+        transparent 4px 7px
+    );
+}
+
+.road-detail-panel {
+    align-self: stretch;
+    background: var(--color-card);
+}
+
+.road-detail-panel h3 {
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+}
+
+.road-detail-panel > p:not(.eyebrow) {
+    color: var(--color-muted);
+}
+
+.road-detail-action {
+    width: 100%;
+    margin-top: 16px;
+}
+
+.road-status {
+    display: inline-flex;
+    align-items: center;
+    width: max-content;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.status-open {
+    background: var(--success-bg);
+    color: var(--success-text);
+}
+
+.status-flooded {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.route-finder-card {
+    margin-top: 14px;
+    background: var(--color-card);
+}
+
+.route-mode-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0;
+}
+
+.route-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(130px, auto);
+    align-items: end;
+    gap: 12px;
+}
+
+.route-form .field {
+    min-width: 0;
+}
+
+.route-people-field {
+    max-width: 220px;
+}
+
+.route-results {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.route-result-card {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-foam);
+}
+
+.route-fewest-card {
+    border-top: 3px solid #158b85;
+}
+
+.route-shortest-card {
+    border-top: 3px solid var(--color-accent);
+}
+
+.route-result-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.route-result-heading h4 {
+    margin: 0;
+}
+
+.same-route-badge {
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--success-bg);
+    color: var(--success-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.route-result-summary {
+    margin: 6px 0;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+}
+
+.route-path-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.route-path-chip,
+.cutoff-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 5px 9px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-card);
+    color: var(--color-primary);
+    font-size: 0.77rem;
+    overflow-wrap: anywhere;
+}
+
+.road-lower-grid {
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+    margin-top: 14px;
+}
+
+.cutoff-panel,
+.roads-panel {
+    background: var(--color-card);
+}
+
+.cutoff-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.cutoff-chip {
+    background: var(--warning-bg);
+    color: var(--warning-text);
+}
+
+.cutoff-chip .icon {
+    width: 15px;
+    height: 15px;
+}
+
+.cutoff-empty {
+    margin: 0;
+    color: var(--success-text);
+}
+
+.road-list {
+    display: grid;
+    gap: 7px;
+    max-height: 470px;
+    overflow: auto;
+    padding: 2px;
+}
+
+.road-list-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-foam);
+}
+
+.road-list-place {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.road-list-place strong {
+    overflow-wrap: anywhere;
+}
+
+.road-list-place span {
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+}
+
+.road-toggle-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 5px 11px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-card);
+    color: var(--color-primary);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.road-toggle-button::before {
+    width: 10px;
+    height: 10px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    background: transparent;
+    content: "";
+}
+
+.road-toggle-button[aria-pressed="true"]::before {
+    background: var(--danger-text);
+}
+
+.add-road-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    margin-top: 14px;
+    padding: 14px;
+}
+
+.add-road-form h3 {
+    grid-column: 1 / -1;
+}
+
+.add-road-form .custom-select {
+    width: 100%;
+}
+
+@media (max-width: 850px) {
+    .road-map-layout,
+    .road-lower-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .road-detail-panel {
+        min-height: 150px;
+    }
+}
+
+@media (max-width: 600px) {
+    .road-map-card,
+    .road-detail-panel,
+    .route-finder-card,
+    .cutoff-panel,
+    .roads-panel {
+        padding: 12px;
+    }
+
+    .route-form,
+    .route-results,
+    .add-road-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .add-road-form h3 {
+        grid-column: 1;
+    }
+
+    .road-list-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 7px;
+    }
+
+    .road-list-row .road-status {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .road-list-row .road-toggle-button {
+        grid-column: 2;
+        grid-row: 1 / 3;
+    }
+
+    .route-mode-switch .view-button {
+        flex: 1 1 140px;
+    }
+}
+
+@media (max-width: 380px) {
+    .depth-nav {
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+
+    .depth-nav a {
+        font-size: 0.54rem;
+    }
+
+    .depth-nav a span {
+        display: none;
+    }
+
+    .road-list-row {
+        padding: 8px 6px;
     }
 }

@@ -3,7 +3,7 @@ const areaMessage = document.getElementById("area-message");
 const areaForm = document.getElementById("area-form");
 const areaParentSelect = document.getElementById("area-parent");
 const areaLevelInput = document.getElementById("area-level");
-const areaNameInput = document.getElementById("area-name");
+const areaNameInput = document.getElementById("new-area-name");
 const areaReportEmpty = document.getElementById("area-report-empty");
 const areaReportContent = document.getElementById("area-report-content");
 const areaBreadcrumbs = document.getElementById("area-breadcrumbs");
@@ -230,17 +230,17 @@ function toggleAreaNode(item, expand, animate) {
 
 async function loadAreaReport(areaId) {
     const key = areaIdKey(areaId);
-    if (areaReports.has(key)) {
-        return areaReports.get(key);
-    }
+    let report = areaReports.get(key);
     try {
-        const response = await fetch("/api/areas/" + key + "/report");
-        const report = await response.json();
-        if (!response.ok) {
-            throw new Error(report.error || "Could not load area report");
+        if (!report) {
+            const response = await fetch("/api/areas/" + key + "/report");
+            report = await response.json();
+            if (!response.ok) {
+                throw new Error(report.error || "Could not load area report");
+            }
+            areaReports.set(key, report);
+            applyAreaReportToTree(report);
         }
-        areaReports.set(key, report);
-        applyAreaReportToTree(report);
         if (areaIdKey(selectedAreaId) === key) {
             renderAreaReport(report);
         }
@@ -362,7 +362,9 @@ async function selectAreaNode(item) {
             "aria-selected",
             String(treeItem === item)
         );
+        treeItem.tabIndex = treeItem === item ? 0 : -1;
     }
+    item.focus();
     await loadAreaReport(selectedAreaId);
 }
 
@@ -485,6 +487,16 @@ areaTreeElement.addEventListener("keydown", function (event) {
 });
 
 
+areaTreeElement.addEventListener("focusin", function (event) {
+    const item = event.target.closest('[role="treeitem"]');
+    if (item) {
+        for (const treeItem of areaTreeItems.values()) {
+            treeItem.tabIndex = treeItem === item ? 0 : -1;
+        }
+    }
+});
+
+
 areaReportChildren.addEventListener("click", async function (event) {
     const button = event.target.closest("[data-area-id]");
     if (!button) {
@@ -585,6 +597,9 @@ areaForm.addEventListener("submit", async function (event) {
         showMessage(areaMessage, "Area added successfully", false);
         areaNameInput.value = "";
         await refreshAreaData();
+        if (typeof refreshRoadData === "function") {
+            await refreshRoadData();
+        }
         const item = await expandAreaAncestors(data.area_id);
         if (item) {
             await selectAreaNode(item);
