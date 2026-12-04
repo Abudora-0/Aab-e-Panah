@@ -6,14 +6,6 @@
     background: transparent;
 }
 
-.field:has(.number-stepper) > label:not(.select-label) {
-    position: static;
-    order: -1;
-    margin: 0 0 5px 2px;
-    transform: none !important;
-    font-size: 0.78rem !important;
-}
-
 .page-progress span {
     display: block;
     width: 100%;
@@ -707,33 +699,25 @@ section h3 {
     min-width: 0;
     flex-direction: column;
     justify-content: flex-end;
-    min-height: 58px;
 }
 
 .field > input {
     width: 100%;
-    min-height: 52px;
-    padding: 18px 13px 7px;
+    min-height: 46px;
+    padding: 0 13px;
 }
 
 .field > input::placeholder {
     color: transparent;
 }
 
-.field > label:not(.select-label) {
-    position: absolute;
-    z-index: 1;
-    top: 8px;
-    left: 14px;
+.field > label,
+.field .select-label {
+    order: -1;
+    margin-bottom: 7px;
     color: var(--color-muted);
-    font-size: 0.75rem;
-    pointer-events: none;
-    transition: transform var(--duration-fast) var(--ease-water), opacity var(--duration-fast) var(--ease-water);
-}
-
-.field:has(input:placeholder-shown:not(:focus)) > label:not(.select-label) {
-    transform: translateY(10px);
-    font-size: 0.96rem;
+    font-size: 0.77rem;
+    font-weight: 700;
 }
 
 .field::after {
@@ -764,17 +748,10 @@ section h3 {
     border-color: var(--success-text);
 }
 
-.field .select-label {
-    margin-bottom: 7px;
-    color: var(--color-muted);
-    font-size: 0.77rem;
-    font-weight: 700;
-}
-
 .number-stepper {
     display: flex;
     align-items: center;
-    min-height: 52px;
+    min-height: 46px;
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-small);
@@ -784,7 +761,7 @@ section h3 {
 .number-stepper input {
     width: 100%;
     min-width: 0;
-    min-height: 50px;
+    min-height: 44px;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -802,7 +779,7 @@ section h3 {
     display: grid;
     flex: 0 0 44px;
     place-items: center;
-    min-height: 50px;
+    min-height: 44px;
     border-radius: 0;
     background: var(--color-surface);
     color: var(--color-primary);
@@ -1160,7 +1137,7 @@ td:nth-child(n+3) {
 
 .request-entry {
     display: grid;
-    grid-template-columns: 1fr 1.3fr minmax(165px, 0.75fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(140px, 0.7fr) minmax(140px, 0.7fr) auto;
     align-items: end;
     gap: 11px;
     margin: 0 0 15px;
