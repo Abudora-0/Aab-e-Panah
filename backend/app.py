@@ -113,6 +113,13 @@ def request_to_dict(aid_request, position=None):
     return data
 
 
+def text_value(data, key):
+    value = data.get(key)
+    if not isinstance(value, str):
+        return ""
+    return value.strip()
+
+
 def supply_to_dict(batch):
     return {
         "batch_id": batch.batch_id,
@@ -626,8 +633,8 @@ def add_camp():
         audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
         return jsonify({"error": reason}), 400
 
-    name = str(data.get("name", "")).strip()
-    district = str(data.get("district", "")).strip()
+    name = text_value(data, "name")
+    district = text_value(data, "district")
     capacity_value = data.get("capacity")
     area_value = data.get("area_id")
 
@@ -784,8 +791,8 @@ def add_request():
         audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
         return jsonify({"error": reason}), 400
 
-    area_name = str(data.get("area_name", "")).strip()
-    needs = str(data.get("needs", "")).strip()
+    area_name = text_value(data, "area_name")
+    needs = text_value(data, "needs")
     severity_value = data.get("severity")
     area_value = data.get("area_id")
 
@@ -816,7 +823,7 @@ def add_request():
         try:
             severity = int(severity_value)
             severity_is_valid = severity == severity_value and 1 <= severity <= 5
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             severity_is_valid = False
 
     if not severity_is_valid:
@@ -1016,7 +1023,7 @@ def validate_supply_number(value, label, maximum, allow_zero):
         return None, label + " must be a whole number"
     try:
         number = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None, label + " must be a whole number"
     if number != value:
         return None, label + " must be a whole number"
@@ -1035,7 +1042,7 @@ def add_supply(camp_id):
         reason = "Request must contain JSON data"
         audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
-    item_name = str(data.get("item_name", "")).strip()
+    item_name = text_value(data, "item_name")
     if not item_name:
         reason = "Item name is required"
         audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
@@ -1093,7 +1100,7 @@ def issue_supplies(camp_id):
             reason,
         )
         return jsonify({"error": reason}), 400
-    item_name = str(data.get("item_name", "")).strip()
+    item_name = text_value(data, "item_name")
     if not item_name:
         reason = "Item name is required"
         audit_logger.log_error(

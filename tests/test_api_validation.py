@@ -209,6 +209,27 @@ def main():
     check("severity six refused", response.status_code == 400)
     response = client.post(
         "/api/requests",
+        data='{"area_name": "Area", "needs": "Water", "severity": Infinity}',
+        content_type="application/json",
+    )
+    check("infinite severity refused", response.status_code == 400)
+    with patch("backend.app.request_service.add_request") as add_request:
+        response = client.post(
+            "/api/requests",
+            json=dict(request_base, needs=None),
+        )
+        check("null needs refused", response.status_code == 400)
+        check("null needs has no database write", not add_request.called)
+    with patch("backend.app.camp_repository.insert_camp") as insert_camp:
+        for label, value in (("null", None), ("list", ["Camp"]), ("number", 5)):
+            response = client.post(
+                "/api/camps",
+                json={"name": value, "district": "D", "capacity": 5},
+            )
+            check(label + " camp name refused", response.status_code == 400)
+        check("non-text camp names are not inserted", not insert_camp.called)
+    response = client.post(
+        "/api/requests",
         json=dict(request_base, area_name=""),
     )
     check("blank area refused", response.status_code == 400)
@@ -230,6 +251,17 @@ def main():
         json={"item_name": "Water", "quantity": 1, "expiry_days": -1},
     )
     check("negative expiry refused", response.status_code == 400)
+    response = client.post(
+        supply_url,
+        data='{"item_name": "Water", "quantity": Infinity, "expiry_days": 1}',
+        content_type="application/json",
+    )
+    check("infinite supply quantity refused", response.status_code == 400)
+    response = client.post(
+        supply_url,
+        json={"item_name": None, "quantity": 1, "expiry_days": 1},
+    )
+    check("null item name refused", response.status_code == 400)
     response = client.post(
         "/api/camps/999999/supplies/issue",
         json={"item_name": "Water", "amount": 0},
