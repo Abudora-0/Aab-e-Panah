@@ -75,6 +75,10 @@
     --warning-bg: #FFF0D5;
     --danger-text: #9B2828;
     --danger-bg: #FBE8E7;
+    --map-kp: #298C9B;
+    --map-punjab: #D29A3D;
+    --map-sindh: #8D78BA;
+    --route-fewest: #158B85;
     --font-heading: "Bricolage Grotesque", "Segoe UI", sans-serif;
     --font-body: "Instrument Sans", "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", Consolas, monospace;
@@ -119,6 +123,10 @@
     --warning-bg: #49391F;
     --danger-text: #FFB4AE;
     --danger-bg: #492C32;
+    --map-kp: #4FB3C2;
+    --map-punjab: #E2B35F;
+    --map-sindh: #AA97D6;
+    --route-fewest: #4CC2B6;
     --shadow-soft: 0 8px 26px rgba(0, 0, 0, 0.2);
     --shadow-raised: 0 18px 44px rgba(0, 0, 0, 0.3);
 }

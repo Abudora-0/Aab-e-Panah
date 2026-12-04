@@ -1015,7 +1015,7 @@ td:nth-child(n+3) {
     height: 100%;
     transform: scaleY(var(--water-level, 0));
     transform-origin: bottom center;
-    background: var(--water-color, var(--color-secondary));
+    background: var(--color-secondary);
     content: "";
     opacity: 0.18;
     transition: transform 650ms var(--ease-water);
@@ -1070,7 +1070,7 @@ td:nth-child(n+3) {
 }
 
 .camp-level .icon {
-    color: var(--level-color, var(--color-secondary));
+    color: var(--color-secondary);
 }
 
 .level-watch .camp-level .icon {
@@ -3124,15 +3124,15 @@ td:nth-child(n+3) {
 }
 
 .province-kp .map-node-circle {
-    fill: #298c9b;
+    fill: var(--map-kp);
 }
 
 .province-punjab .map-node-circle {
-    fill: #d29a3d;
+    fill: var(--map-punjab);
 }
 
 .province-sindh .map-node-circle {
-    fill: #8d78ba;
+    fill: var(--map-sindh);
 }
 
 .map-camp-ring {
@@ -3173,11 +3173,11 @@ td:nth-child(n+3) {
 }
 
 .route-fewest {
-    stroke: #158b85;
+    stroke: var(--route-fewest);
 }
 
 .route-same {
-    stroke: #158b85;
+    stroke: var(--route-fewest);
     stroke-width: 6;
 }
 
@@ -3203,15 +3203,15 @@ td:nth-child(n+3) {
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: #298c9b;
+    background: var(--map-kp);
 }
 
 .legend-dot.province-punjab {
-    background: #d29a3d;
+    background: var(--map-punjab);
 }
 
 .legend-dot.province-sindh {
-    background: #8d78ba;
+    background: var(--map-sindh);
 }
 
 .legend-ring {
@@ -3317,7 +3317,7 @@ td:nth-child(n+3) {
 }
 
 .route-fewest-card {
-    border-top: 3px solid #158b85;
+    border-top: 3px solid var(--route-fewest);
 }
 
 .route-shortest-card {

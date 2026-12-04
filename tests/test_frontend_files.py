@@ -193,6 +193,26 @@ def check_area_section_files_and_ids():
     )
 
 
+def check_css_variables_defined():
+    css_text = ""
+    for css_file in (FRONTEND / "css").glob("*.css"):
+        css_text += css_file.read_text(encoding="utf-8")
+    script_text = ""
+    for script_file in (FRONTEND / "js").glob("*.js"):
+        script_text += script_file.read_text(encoding="utf-8")
+    defined = set(re.findall(r"(--[\w-]+)\s*:", css_text))
+    defined.update(re.findall(r'setProperty\(\s*"(--[\w-]+)"', script_text))
+    used = set(re.findall(r"var\((--[\w-]+)", css_text))
+    return used <= defined
+
+
+def check_road_map_colors_use_theme():
+    style = (FRONTEND / "css" / "style.css").read_text(encoding="utf-8")
+    start = style.index(".province-kp .map-node-circle")
+    end = style.index(".route-shortest-card")
+    return not re.search(r"#[0-9a-fA-F]{3,8}", style[start:end])
+
+
 def run_checks():
     checks = [
         check_linked_files(),
@@ -209,6 +229,8 @@ def run_checks():
         check_font_files_exist(),
         check_supply_head_label_is_set_once(),
         check_area_section_files_and_ids(),
+        check_css_variables_defined(),
+        check_road_map_colors_use_theme(),
     ]
     return len([check for check in checks if not check])
 
