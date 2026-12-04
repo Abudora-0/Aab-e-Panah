@@ -52,7 +52,7 @@ function areaTreeById(node, result, parent) {
 }
 
 
-function appendSelectChoices(selectElement, areas) {
+function appendSelectChoices(selectElement, areas, defaultIndex = 0) {
     const oldValue = selectElement.value;
     selectElement.textContent = "";
     for (const area of areas) {
@@ -64,8 +64,12 @@ function appendSelectChoices(selectElement, areas) {
     if (oldValue) {
         selectElement.value = oldValue;
     }
-    if (selectElement.selectedIndex < 0 && selectElement.options.length > 0) {
-        selectElement.selectedIndex = 0;
+    const needsDefault = !oldValue || selectElement.selectedIndex < 0;
+    if (needsDefault && selectElement.options.length > 0) {
+        selectElement.selectedIndex = Math.min(
+            defaultIndex,
+            selectElement.options.length - 1
+        );
     }
     selectElement.dispatchEvent(new Event("change", {bubbles: true}));
 }
@@ -178,15 +182,15 @@ function addDistrictLabels(svg, districts, positions) {
             continue;
         }
         let xTotal = 0;
-        let yTotal = 0;
+        let lowestY = center.y;
         for (const area of district.tehsils) {
             const position = positions.get(String(area.area_id));
             xTotal += position.x;
-            yTotal += position.y;
+            lowestY = Math.max(lowestY, position.y);
         }
         const label = roadSvgElement("text", {
             x: xTotal / district.tehsils.length,
-            y: yTotal / district.tehsils.length + 43,
+            y: lowestY + 50,
             class: "map-district-label",
             "text-anchor": "middle",
         });
@@ -743,14 +747,15 @@ async function refreshRoadData() {
         }
         camps = data[5];
         appendSelectChoices(routeFromSelect, routeAreas);
-        appendSelectChoices(routeToSelect, routeAreas);
+        appendSelectChoices(routeToSelect, routeAreas, 1);
         appendSelectChoices(
             document.getElementById("new-road-from"),
             tehsilAreas
         );
         appendSelectChoices(
             document.getElementById("new-road-to"),
-            tehsilAreas
+            tehsilAreas,
+            1
         );
         renderRoadRows();
         renderCutoffAreas(cutoff.areas);
