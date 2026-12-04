@@ -55,9 +55,9 @@ def main():
         run_sql_file("schema.sql")
         print("Tables are ready.")
 
-        print("Loading sample camps...")
+        print("Loading sample data...")
         run_sql_file("sample_data.sql")
-        print("Sample camps loaded.")
+        print("Sample data loaded.")
         print("Database setup complete.")
     except (OSError, mysql.connector.Error) as error:
         logger.error("Database setup failed: %s", error)
