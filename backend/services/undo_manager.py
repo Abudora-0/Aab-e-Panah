@@ -53,5 +53,15 @@ class UndoManager:
     def count(self):
         return self.actions.size()
 
+    def remove_records(self, action_name, targets):
+        kept = Stack()
+        while not self.actions.is_empty():
+            record = self.actions.pop()
+            if record["action_name"] == action_name and record["target"] in targets:
+                continue
+            kept.push(record)
+        while not kept.is_empty():
+            self.actions.push(kept.pop())
+
     def clear(self):
         self.actions = Stack()

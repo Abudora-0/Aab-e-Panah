@@ -58,8 +58,14 @@ def main():
             [batch.expiry_days for batch in batches] == [5, 12, 30],
         )
 
+        undo_manager.record_action(ActionNames.ADD_CAMP, "999999", "Other camp")
         result = supply_service.issue_supplies(test_camp_id, "water", 7)
         check("issue uses soonest expiry", result["ok"])
+        kept_targets = [record["target"] for record in undo_manager.history()]
+        check(
+            "issue drops undo only for used batches",
+            kept_targets == ["999999", str(third.batch_id)],
+        )
         camp = supply_service.load_camp_with_supplies(test_camp_id)
         water = []
         for batch in camp.supply_list():
@@ -83,7 +89,8 @@ def main():
         ])
         result = supply_service.issue_supplies(test_camp_id, "Unknown", 1)
         check("unknown item refused", not result["ok"])
-        check("undo history cleared after issue", undo_manager.count() == 0)
+        check("refused issues keep undo history", undo_manager.count() == 2)
+        undo_manager.clear()
 
         extra = supply_service.add_supply(test_camp_id, "Tents", 2, 20)
         result = undo_service.perform_undo()

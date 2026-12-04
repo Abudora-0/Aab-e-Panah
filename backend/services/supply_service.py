@@ -89,7 +89,10 @@ class SupplyService:
                 updates.append((batch.batch_id, batch.quantity))
 
         supply_repository.apply_supply_changes(updates, deletions)
-        self.undo_manager.clear()
+        changed_batches = set(str(batch_id) for batch_id in deletions)
+        for batch_id, quantity in updates:
+            changed_batches.add(str(batch_id))
+        self.undo_manager.remove_records(ActionNames.ADD_SUPPLY, changed_batches)
         self.audit_logger.log_action(
             "admin",
             ActionNames.ISSUE_SUPPLIES,
