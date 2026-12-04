@@ -37,27 +37,39 @@
     padding: 14px 0 32px;
 }
 
-.brand {
+.logo-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.brand,
+.footer-logo {
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
+    gap: 10px;
+    color: #FFFFFF;
 }
 
-.logo-slot,
-.footer-brand img {
-    display: block;
-    box-sizing: border-box;
-    padding: 6px 12px;
-    border-radius: var(--radius-medium);
-    background: var(--logo-plate);
-    box-shadow: 0 6px 18px rgba(4, 27, 42, 0.22);
-    object-fit: contain;
-}
-
-.logo-slot {
-    width: 156px;
+.logo-mark {
+    width: 64px;
     height: 64px;
     transition: width var(--duration-normal) var(--ease-water), height var(--duration-normal) var(--ease-water);
+}
+
+.logo-wordmark {
+    width: 84px;
+    height: 34px;
+    fill: currentColor;
+    transition: width var(--duration-normal) var(--ease-water), height var(--duration-normal) var(--ease-water);
+}
+
+.brand .logo-wordmark {
+    padding-left: 12px;
+    border-left: 1px solid rgba(225, 246, 250, 0.28);
+    box-sizing: content-box;
 }
 
 .header-title {
@@ -173,11 +185,14 @@
     padding: 8px 0;
 }
 
-.site-header.is-compact .logo-slot {
-    width: 118px;
-    height: 48px;
-    padding: 4px 10px;
-    border-radius: var(--radius-small);
+.site-header.is-compact .logo-mark {
+    width: 46px;
+    height: 46px;
+}
+
+.site-header.is-compact .logo-wordmark {
+    width: 64px;
+    height: 26px;
 }
 
 .site-header.is-compact .header-title h1 {
@@ -1930,10 +1945,14 @@ td:nth-child(n+3) {
     border-bottom: 1px solid rgba(232, 244, 248, 0.22);
 }
 
-.footer-brand img {
-    flex: 0 0 auto;
-    width: 170px;
-    height: auto;
+.footer-logo .logo-mark {
+    width: 72px;
+    height: 72px;
+}
+
+.footer-logo .logo-wordmark {
+    width: 96px;
+    height: 39px;
 }
 
 .footer-brand p {
@@ -2136,9 +2155,14 @@ td:nth-child(n+3) {
         padding-bottom: 28px;
     }
 
-    .logo-slot {
-        width: 128px;
-        height: 52px;
+    .logo-mark {
+        width: 56px;
+        height: 56px;
+    }
+
+    .logo-wordmark {
+        width: 72px;
+        height: 29px;
     }
 
     .header-title {
@@ -2249,11 +2273,15 @@ td:nth-child(n+3) {
         padding: 12px 0 30px;
     }
 
-    .logo-slot {
-        width: 104px;
-        height: 44px;
-        padding: 4px 9px;
-        border-radius: var(--radius-small);
+    .brand .logo-mark {
+        width: 48px;
+        height: 48px;
+    }
+
+    .brand .logo-wordmark {
+        width: 60px;
+        height: 24px;
+        padding-left: 10px;
     }
 
     .header-title {
@@ -2302,10 +2330,13 @@ td:nth-child(n+3) {
         gap: 10px;
     }
 
-    .site-header.is-compact .logo-slot {
-        width: 84px;
-        height: 36px;
-        padding: 3px 7px;
+    .site-header.is-compact .logo-mark {
+        width: 38px;
+        height: 38px;
+    }
+
+    .site-header.is-compact .logo-wordmark {
+        display: none;
     }
 
     .site-header.is-compact .header-title {
@@ -2549,10 +2580,19 @@ td:nth-child(n+3) {
         gap: 12px;
     }
 
-    .footer-brand img {
-        width: 104px;
-        padding: 4px 9px;
-        border-radius: var(--radius-small);
+    .footer-logo {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .footer-logo .logo-mark {
+        width: 52px;
+        height: 52px;
+    }
+
+    .footer-logo .logo-wordmark {
+        width: 64px;
+        height: 26px;
     }
 
     .footer-brand p {
