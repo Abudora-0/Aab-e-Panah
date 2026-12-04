@@ -189,7 +189,7 @@
 .depth-nav {
     position: fixed;
     z-index: 25;
-    top: 50%;
+    top: calc(50% + 45px);
     left: 10px;
     display: flex;
     flex-direction: column;
@@ -201,6 +201,13 @@
     background: color-mix(in srgb, var(--color-card) 94%, transparent);
     box-shadow: var(--shadow-soft);
     transform: translateY(-50%);
+    transition: top var(--duration-normal) var(--ease-water);
+}
+
+@media (min-width: 851px) {
+    .site-header:not(.is-compact) ~ .depth-nav {
+        top: calc(50% + 102px);
+    }
 }
 
 .depth-water {
@@ -2861,6 +2868,8 @@ td:nth-child(n+3) {
 }
 
 .area-child-report {
+    width: 100%;
+    color: inherit;
     cursor: pointer;
     text-align: left;
 }
