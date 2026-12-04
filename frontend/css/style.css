@@ -46,16 +46,11 @@
 .logo-slot,
 .footer-brand img {
     display: block;
-    box-sizing: border-box;
-    padding: 6px 12px;
-    border-radius: var(--radius-medium);
-    background: var(--logo-plate);
-    box-shadow: 0 6px 18px rgba(4, 27, 42, 0.22);
     object-fit: contain;
 }
 
 .logo-slot {
-    width: 156px;
+    width: 168px;
     height: 64px;
     transition: width var(--duration-normal) var(--ease-water), height var(--duration-normal) var(--ease-water);
 }
@@ -174,10 +169,8 @@
 }
 
 .site-header.is-compact .logo-slot {
-    width: 118px;
+    width: 126px;
     height: 48px;
-    padding: 4px 10px;
-    border-radius: var(--radius-small);
 }
 
 .site-header.is-compact .header-title h1 {
@@ -1932,7 +1925,7 @@ td:nth-child(n+3) {
 
 .footer-brand img {
     flex: 0 0 auto;
-    width: 170px;
+    width: 190px;
     height: auto;
 }
 
@@ -2137,7 +2130,7 @@ td:nth-child(n+3) {
     }
 
     .logo-slot {
-        width: 128px;
+        width: 137px;
         height: 52px;
     }
 
@@ -2250,10 +2243,8 @@ td:nth-child(n+3) {
     }
 
     .logo-slot {
-        width: 104px;
+        width: 116px;
         height: 44px;
-        padding: 4px 9px;
-        border-radius: var(--radius-small);
     }
 
     .header-title {
@@ -2303,9 +2294,8 @@ td:nth-child(n+3) {
     }
 
     .site-header.is-compact .logo-slot {
-        width: 84px;
-        height: 36px;
-        padding: 3px 7px;
+        width: 92px;
+        height: 35px;
     }
 
     .site-header.is-compact .header-title {
@@ -2550,9 +2540,7 @@ td:nth-child(n+3) {
     }
 
     .footer-brand img {
-        width: 104px;
-        padding: 4px 9px;
-        border-radius: var(--radius-small);
+        width: 116px;
     }
 
     .footer-brand p {
