@@ -4,6 +4,7 @@ from backend.database import camp_repository
 from backend.database import area_repository
 from backend.database import supply_repository
 from backend.logging_tools.action_names import ActionNames
+from backend.services.road_service import RoadNotFoundError
 
 
 class UndoService:
@@ -100,6 +101,9 @@ class UndoService:
             if self.road_service is None:
                 raise RuntimeError("Road service is unavailable")
             self.road_service.delete_road(target)
+        except RoadNotFoundError:
+            self.undo_manager.undo_last()
+            return {"message": "Road was already gone"}
         except mysql.connector.Error as error:
             self.audit_logger.log_error(
                 "admin",
@@ -117,6 +121,9 @@ class UndoService:
             if self.road_service is None:
                 raise RuntimeError("Road service is unavailable")
             self.road_service.set_road_status(target, status)
+        except RoadNotFoundError:
+            self.undo_manager.undo_last()
+            return {"message": "Road was already gone"}
         except mysql.connector.Error as error:
             self.audit_logger.log_error(
                 "admin",

@@ -185,6 +185,15 @@ def main():
         )
         changed_road_ids.append(charsadda_nowshera_id)
         undo_manager.clear()
+        for action_name in ("ADD_ROAD", "BLOCK_ROAD"):
+            undo_manager.record_action(action_name, "999999", "Gone road")
+            gone_undo = client.post("/api/undo")
+            check(
+                "undo of a missing road is skipped for " + action_name,
+                gone_undo.status_code == 200
+                and gone_undo.json["message"] == "Road was already gone"
+                and undo_manager.count() == 0,
+            )
 
         first_routes = client.get(
             "/api/routes/safe?from=" + str(charsadda) + "&to=" + str(pabbi)
