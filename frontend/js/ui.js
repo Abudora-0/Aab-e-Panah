@@ -499,6 +499,22 @@ function initializeScrollEffects() {
     const nav = document.querySelector(".depth-nav");
     const navLinks = document.querySelectorAll(".depth-nav a");
     const waterFill = document.querySelector(".depth-water");
+
+    function setHeaderCompact(compact) {
+        if (compact === header.classList.contains("is-compact")) {
+            return;
+        }
+        if (compact) {
+            const fullHeight = header.offsetHeight;
+            header.classList.add("is-compact");
+            // Keep the page height so scroll anchoring cannot push the header back open.
+            header.style.marginBottom = fullHeight - header.offsetHeight + "px";
+        } else {
+            header.classList.remove("is-compact");
+            header.style.marginBottom = "";
+        }
+    }
+
     function updateScrollPosition() {
         const scrollable = document.documentElement.scrollHeight - window.innerHeight;
         const percent = scrollable <= 0 ? 0 : window.scrollY / scrollable * 100;
@@ -508,10 +524,18 @@ function initializeScrollEffects() {
         } else {
             waterFill.style.height = percent + "%";
         }
-        header.classList.toggle("is-compact", window.scrollY > 90);
+        if (window.scrollY > 96) {
+            setHeaderCompact(true);
+        } else if (window.scrollY < 24) {
+            setHeaderCompact(false);
+        }
     }
     window.addEventListener("scroll", updateScrollPosition, {passive: true});
-    window.addEventListener("resize", updateScrollPosition);
+    window.addEventListener("resize", function () {
+        // The full header height changes with the width, so measure it again.
+        setHeaderCompact(false);
+        updateScrollPosition();
+    });
     updateScrollPosition();
 
     if ("IntersectionObserver" in window) {
