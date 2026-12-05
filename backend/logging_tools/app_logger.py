@@ -2,10 +2,10 @@
 
 import logging
 from logging.handlers import RotatingFileHandler
-from pathlib import Path
+
+from backend.config import LOG_FOLDER
 
 
-LOG_FOLDER = Path(__file__).resolve().parents[2] / "logs"
 LOG_FORMAT = "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
 MAX_LOG_SIZE = 1024 * 1024
 BACKUP_COUNT = 3

@@ -5,12 +5,12 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+from backend.config import LOG_FOLDER
 from backend.structures.simple_queue import Queue
 from backend.structures.stack import Stack
 from backend.logging_tools.text_rules import clean_text
 
 
-LOG_FOLDER = Path(__file__).resolve().parents[2] / "logs"
 AUDIT_FORMAT = "%(message)s"
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
