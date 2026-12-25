@@ -14,7 +14,7 @@ def load_all_roads():
         connection = get_connection()
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT road_id, area_a_id, area_b_id, distance_km, status "
+            "SELECT road_id, area_a_id, area_b_id, distance_km, status, path "
             "FROM roads ORDER BY road_id ASC"
         )
         return cursor.fetchall()

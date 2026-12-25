@@ -14,7 +14,8 @@ def load_all_areas():
         connection = get_connection()
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT area_id, name, level, parent_id FROM areas "
+            "SELECT area_id, name, level, parent_id, lat, lng, "
+            "exposed_people, exposed_percent, exposed_from, pcode FROM areas "
             "ORDER BY area_id ASC"
         )
         return cursor.fetchall()
@@ -78,16 +79,16 @@ def area_exists_by_name_and_parent(name, parent_id):
             connection.close()
 
 
-def insert_area(name, level, parent_id):
+def insert_area(name, level, parent_id, lat=None, lng=None):
     connection = None
     cursor = None
     try:
         connection = get_connection()
         cursor = connection.cursor()
         cursor.execute(
-            "INSERT INTO areas (name, level, parent_id) "
-            "VALUES (%s, %s, %s)",
-            (name, level, parent_id),
+            "INSERT INTO areas (name, level, parent_id, lat, lng) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (name, level, parent_id, lat, lng),
         )
         connection.commit()
         return cursor.lastrowid

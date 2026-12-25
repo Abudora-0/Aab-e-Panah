@@ -1,4 +1,4 @@
-# This file sets up the database tables and sample data.
+# This file sets up the database tables and loads the data files.
 
 import sys
 from pathlib import Path
@@ -9,6 +9,7 @@ PROJECT_FOLDER = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_FOLDER))
 
 from backend.database.db_connection import get_connection
+from backend.database.load_data import load_all
 from backend.logging_tools.app_logger import get_logger
 
 
@@ -43,8 +44,8 @@ def run_sql_file(file_name):
 def main():
     try:
         print(
-            "Warning: setup clears all tables, including roads, and loads sample data. "
-            "Existing database data will be lost."
+            "Warning: setup clears every table except the admin accounts, "
+            "then loads the data files. Existing data will be lost."
         )
         answer = input("Type YES to continue: ")
         if answer != "YES":
@@ -55,10 +56,10 @@ def main():
         run_sql_file("schema.sql")
         print("Tables are ready.")
 
-        print("Loading sample data...")
-        run_sql_file("sample_data.sql")
-        print("Sample data loaded.")
-        print("Database setup complete.")
+        print("Loading areas, roads and demo data...")
+        load_all()
+        print("Data loaded.")
+        print("Database setup complete. Add an admin with scripts/create_admin.py")
     except (OSError, mysql.connector.Error) as error:
         logger.error("Database setup failed: %s", error)
         print("Database setup failed:", error)

@@ -9,3 +9,9 @@ class AreaNode:
         self.level = level
         self.parent = parent
         self.children = LinkedList()
+        self.pcode = None
+        self.lat = None
+        self.lng = None
+        self.exposed_people = None
+        self.exposed_percent = None
+        self.exposed_from = None

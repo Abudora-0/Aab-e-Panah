@@ -1,0 +1,10 @@
+kind,area_pcode,place_note,details,severity,people,phone,near,status
+AREA_FLOOD,PAK.005.002.001.004,,Main bazaar and the houses behind it are under water,5,400,,yes,VERIFIED
+AREA_FLOOD,PAK.005.002.001.003,,Canal bank broke and fields are flooded,4,250,,yes,VERIFIED
+AREA_FLOOD,PAK.004.003.003.004,,Chenab water has entered the low villages,4,320,,yes,VERIFIED
+AREA_FLOOD,PAK.004.004.006.003,,Water standing in the streets but still passable,2,60,,,VERIFIED
+AREA_FLOOD,PAK.004.004.006.002,Near the railway crossing,Nullah is overflowing into homes,4,120,,yes,PENDING
+AREA_FLOOD,PAK.004.004.006.002,,Streets are filling up fast,4,30,,,PENDING
+NEED_HELP,PAK.005.007.002.002,Village school,Families are on the school roof and need a boat,5,45,,yes,PENDING
+NEED_HELP,PAK.004.006.003.001,,No clean drinking water since yesterday,3,80,,,PENDING
+AREA_FLOOD,PAK.003.005.008.002,,River is rising near the bridge,2,,,,PENDING

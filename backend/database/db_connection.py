@@ -1,5 +1,7 @@
 # This file handles database connections.
 
+from contextlib import contextmanager
+
 import mysql.connector
 
 from backend.config import (
@@ -29,6 +31,24 @@ def get_connection():
         settings["ssl_ca"] = DB_SSL_CA
         settings["ssl_verify_cert"] = True
     return mysql.connector.connect(**settings)
+
+
+# Commits when the block ends well and rolls back when it raises.
+@contextmanager
+def open_cursor():
+    connection = get_connection()
+    cursor = None
+    try:
+        cursor = connection.cursor()
+        yield cursor
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        connection.close()
 
 
 def test_connection():

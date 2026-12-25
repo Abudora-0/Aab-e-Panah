@@ -23,12 +23,18 @@ class AreaTree:
         nodes = {}
         parent_ids = {}
 
-        for area_id, name, level, parent_id in rows:
+        for row in rows:
+            area_id, name, level, parent_id = row[:4]
             if area_id in nodes:
                 raise ValueError("Area ids must be unique")
             if level not in AREA_LEVELS:
                 raise ValueError("Unknown area level")
-            nodes[area_id] = AreaNode(area_id, name, level)
+            node = AreaNode(area_id, name, level)
+            if len(row) > 4:
+                node.lat, node.lng = row[4:6]
+                node.exposed_people, node.exposed_percent = row[6:8]
+                node.exposed_from, node.pcode = row[8:10]
+            nodes[area_id] = node
             parent_ids[area_id] = parent_id
 
         root = None
