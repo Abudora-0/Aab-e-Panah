@@ -1,8 +1,11 @@
 # This file handles aid requests.
 
+import threading
+
 import mysql.connector
 
 from backend.logging_tools.action_names import ActionNames
+from backend.logging_tools.actor import current_actor
 from backend.logging_tools.audit_logger import AuditLogger
 from backend.database import request_repository
 from backend.logging_tools.app_logger import get_logger
@@ -23,6 +26,8 @@ class RequestService:
             self.audit_logger = audit_logger
         self.loaded = False
         self.last_error = None
+        # Two admins pressing Serve next together must not get one request.
+        self.lock = threading.RLock()
 
         if self.use_database:
             self.load_waiting_from_database()
@@ -30,14 +35,20 @@ class RequestService:
     def load_waiting_from_database(self):
         try:
             waiting_requests = request_repository.load_waiting_requests()
+            queue = Queue()
             for request_item in waiting_requests:
-                self.requests.enqueue(request_item)
+                queue.enqueue(request_item)
+            self.requests = queue
             self.loaded = True
         except mysql.connector.Error as error:
             logger.error("Could not load requests from database: %s", error)
             self.loaded = False
 
     def add_request(self, request):
+        with self.lock:
+            self._add_request(request)
+
+    def _add_request(self, request):
         if self.use_database:
             if not self.loaded:
                 self.load_waiting_from_database()
@@ -52,13 +63,17 @@ class RequestService:
 
         self.requests.enqueue(request)
         self.audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.ADD_REQUEST,
             str(request.request_id),
             "Aid request added",
         )
 
     def serve_next(self):
+        with self.lock:
+            return self._serve_next()
+
+    def _serve_next(self):
         self.last_error = None
 
         if self.use_database and not self.loaded:
@@ -81,7 +96,7 @@ class RequestService:
                     self.last_error = "Could not serve request"
                     logger.error("Could not serve request: %s", error)
                     self.audit_logger.log_error(
-                        "admin",
+                        current_actor(),
                         ActionNames.SYSTEM_ERROR,
                         str(request_item.request_id),
                         str(error),
@@ -98,7 +113,7 @@ class RequestService:
             request_item = self.requests.dequeue()
             request_item.status = "SERVED"
             self.audit_logger.log_action(
-                "admin",
+                current_actor(),
                 ActionNames.SERVE_REQUEST,
                 str(request_item.request_id),
                 "Aid request served",
@@ -106,9 +121,10 @@ class RequestService:
             return request_item
 
     def waiting_requests(self):
-        if self.use_database and not self.loaded:
-            self.load_waiting_from_database()
-        return self.requests.to_list()
+        with self.lock:
+            if self.use_database and not self.loaded:
+                self.load_waiting_from_database()
+            return self.requests.to_list()
 
     def waiting_count(self):
         return self.requests.size()
@@ -119,7 +135,7 @@ class RequestService:
             descending=True,
         )
         self.audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.RANK_REQUESTS,
             "requests",
             "Waiting requests ranked",

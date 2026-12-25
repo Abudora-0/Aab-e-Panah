@@ -4,6 +4,7 @@ from backend.algorithms.searching import binary_search, first_index_at_least
 from backend.algorithms.sorting import merge_sort, quick_sort
 from backend.database import camp_repository
 from backend.logging_tools.action_names import ActionNames
+from backend.logging_tools.actor import current_actor
 from backend.logging_tools.audit_logger import AuditLogger
 
 
@@ -42,7 +43,7 @@ class CampService:
             sorted_camps = quick_sort(self.camps, get_key, descending)
         milliseconds = (time.perf_counter() - start) * 1000
         self.audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.SORT_CAMPS,
             field,
             "Camps sorted",
@@ -53,7 +54,7 @@ class CampService:
         sorted_camps = merge_sort(self.camps, get_free_space)
         index = first_index_at_least(sorted_camps, get_free_space, minimum)
         self.audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.FIND_CAMP,
             str(minimum),
             "Camp searched by free space",
@@ -66,7 +67,7 @@ class CampService:
         sorted_camps = merge_sort(self.camps, get_camp_name)
         index = binary_search(sorted_camps, get_camp_name, name.lower())
         self.audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.FIND_CAMP,
             name,
             "Camp searched by name",
@@ -123,5 +124,5 @@ class CampService:
                 "Registered " + str(-change) + " departures at " + camp.name
                 + ". Free places: " + str(camp.free_space() - change)
             )
-        self.audit_logger.log_action("admin", action, str(camp.camp_id), message)
+        self.audit_logger.log_action(current_actor(), action, str(camp.camp_id), message)
         return {"ok": True, "message": message}

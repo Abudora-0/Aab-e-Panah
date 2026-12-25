@@ -1,9 +1,12 @@
+import threading
+
 import mysql.connector
 
 from backend.database import camp_repository
 from backend.database import area_repository
 from backend.database import supply_repository
 from backend.logging_tools.action_names import ActionNames
+from backend.logging_tools.actor import current_actor
 from backend.services.road_service import RoadNotFoundError
 
 
@@ -19,14 +22,25 @@ class UndoService:
         self.audit_logger = audit_logger
         self.area_service = area_service
         self.road_service = road_service
+        self.lock = threading.Lock()
 
     def perform_undo(self):
+        with self.lock:
+            return self._perform_undo()
+
+    def _perform_undo(self):
         record = self.undo_manager.peek_last()
         if record is None:
             return None
 
         action_name = record["action_name"]
         if action_name == ActionNames.ADD_CAMP:
+            camp = camp_repository.load_camp(int(record["target"]))
+            if camp is not None and camp.current_occupancy > 0:
+                return {
+                    "error": camp.name + " has people in it. "
+                    "Register their departure before undoing it."
+                }
             return self._undo_record(
                 record,
                 camp_repository.delete_camp,
@@ -61,7 +75,7 @@ class UndoService:
             deleted = area_repository.delete_area(target)
         except mysql.connector.Error as error:
             self.audit_logger.log_error(
-                "admin",
+                current_actor(),
                 ActionNames.UNDO_ACTION,
                 record["target"],
                 str(error),
@@ -84,7 +98,7 @@ class UndoService:
             deleted = delete_function(target)
         except mysql.connector.Error as error:
             self.audit_logger.log_error(
-                "admin",
+                current_actor(),
                 ActionNames.UNDO_ACTION,
                 record["target"],
                 str(error),
@@ -106,7 +120,7 @@ class UndoService:
             return {"message": "Road was already gone"}
         except mysql.connector.Error as error:
             self.audit_logger.log_error(
-                "admin",
+                current_actor(),
                 ActionNames.UNDO_ACTION,
                 record["target"],
                 str(error),
@@ -126,7 +140,7 @@ class UndoService:
             return {"message": "Road was already gone"}
         except mysql.connector.Error as error:
             self.audit_logger.log_error(
-                "admin",
+                current_actor(),
                 ActionNames.UNDO_ACTION,
                 record["target"],
                 str(error),

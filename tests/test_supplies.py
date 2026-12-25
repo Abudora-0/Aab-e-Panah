@@ -87,6 +87,19 @@ def main():
         check("refused issue changes nothing", before == [
             (batch.batch_id, batch.quantity) for batch in after
         ])
+        # The first change matches, the second one read an old quantity.
+        stale = supply_repository.apply_supply_changes(
+            [
+                (after[0].batch_id, after[0].quantity, 1),
+                (after[1].batch_id, after[1].quantity + 1, 1),
+            ],
+            [],
+        )
+        after_stale = supply_repository.load_supplies_for_camp(test_camp_id)
+        check("stock changed by somebody else is not issued twice", not stale)
+        check("a stale issue saves nothing at all", before == [
+            (batch.batch_id, batch.quantity) for batch in after_stale
+        ])
         result = supply_service.issue_supplies(test_camp_id, "Unknown", 1)
         check("unknown item refused", not result["ok"])
         check("refused issues keep undo history", undo_manager.count() == 2)
@@ -103,6 +116,14 @@ def main():
             str(test_camp_id),
             "Supply Test Camp",
         )
+        camp_repository.change_occupancy(test_camp_id, 1)
+        result = undo_service.perform_undo()
+        check(
+            "undo keeps a camp with people in it",
+            "error" in result
+            and camp_repository.load_camp(test_camp_id) is not None,
+        )
+        camp_repository.change_occupancy(test_camp_id, -1)
         result = undo_service.perform_undo()
         check("undo removes camp", camp_repository.load_camp(test_camp_id) is None)
 

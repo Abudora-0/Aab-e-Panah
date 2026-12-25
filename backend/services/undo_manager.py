@@ -1,6 +1,7 @@
 # This file handles undo records.
 
 from backend.logging_tools.action_names import ActionNames
+from backend.logging_tools.actor import current_actor
 from backend.logging_tools.audit_logger import AuditLogger
 from backend.structures.stack import Stack
 
@@ -27,7 +28,7 @@ class UndoManager:
 
         if record is not None:
             self.audit_logger.log_action(
-                "admin",
+                current_actor(),
                 ActionNames.UNDO_ACTION,
                 str(record["target"]),
                 record["details"],

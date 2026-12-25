@@ -2,6 +2,7 @@ from backend.algorithms.sorting import merge_sort
 from backend.database import camp_repository
 from backend.database import supply_repository
 from backend.logging_tools.action_names import ActionNames
+from backend.logging_tools.actor import current_actor
 from backend.models.supply_batch import SupplyBatch
 
 
@@ -43,7 +44,7 @@ class SupplyService:
             details,
         )
         self.audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.ADD_SUPPLY,
             str(batch_id),
             details,
@@ -82,19 +83,26 @@ class SupplyService:
             if batch.quantity <= remaining:
                 remaining -= batch.quantity
                 camp.remove_supply(batch)
-                deletions.append(batch.batch_id)
+                deletions.append((batch.batch_id, batch.quantity))
             else:
+                old_quantity = batch.quantity
                 batch.quantity -= remaining
                 remaining = 0
-                updates.append((batch.batch_id, batch.quantity))
+                updates.append(
+                    (batch.batch_id, old_quantity, batch.quantity)
+                )
 
-        supply_repository.apply_supply_changes(updates, deletions)
-        changed_batches = set(str(batch_id) for batch_id in deletions)
-        for batch_id, quantity in updates:
-            changed_batches.add(str(batch_id))
+        if not supply_repository.apply_supply_changes(updates, deletions):
+            return {
+                "ok": False,
+                "message": "The stock just changed. Check it and try again.",
+            }
+        changed_batches = set()
+        for change in updates + deletions:
+            changed_batches.add(str(change[0]))
         self.undo_manager.remove_records(ActionNames.ADD_SUPPLY, changed_batches)
         self.audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.ISSUE_SUPPLIES,
             str(camp_id),
             "Issued " + str(amount) + " " + stored_item_name,
