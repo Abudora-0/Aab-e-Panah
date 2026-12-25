@@ -19,6 +19,12 @@ class ActionNames:
     ISSUE_SUPPLIES = "ISSUE_SUPPLIES"
     REGISTER_ARRIVAL = "REGISTER_ARRIVAL"
     REGISTER_DEPARTURE = "REGISTER_DEPARTURE"
+    ADD_REPORT = "ADD_REPORT"
+    APPROVE_REPORT = "APPROVE_REPORT"
+    REJECT_REPORT = "REJECT_REPORT"
+    RESOLVE_REPORT = "RESOLVE_REPORT"
+    SIGN_IN = "SIGN_IN"
+    SIGN_OUT = "SIGN_OUT"
     SYSTEM_ERROR = "SYSTEM_ERROR"
 
     @staticmethod
@@ -41,5 +47,11 @@ class ActionNames:
             ActionNames.ISSUE_SUPPLIES,
             ActionNames.REGISTER_ARRIVAL,
             ActionNames.REGISTER_DEPARTURE,
+            ActionNames.ADD_REPORT,
+            ActionNames.APPROVE_REPORT,
+            ActionNames.REJECT_REPORT,
+            ActionNames.RESOLVE_REPORT,
+            ActionNames.SIGN_IN,
+            ActionNames.SIGN_OUT,
             ActionNames.SYSTEM_ERROR,
         ]

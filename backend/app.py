@@ -1,12 +1,22 @@
 # This file holds the Flask application.
 
+from datetime import timedelta
 from pathlib import Path
 
 import mysql.connector
-from flask import Flask, jsonify, request, send_from_directory
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    request,
+    send_from_directory,
+    session,
+)
 
+from backend.config import ON_VERCEL, SECRET_KEY
 from backend.database.db_connection import get_connection, test_connection
 from backend.database import camp_repository
+from backend.database import report_repository
 from backend.database import request_repository
 from backend.services.road_service import (
     RoadConflictError,
@@ -15,10 +25,15 @@ from backend.services.road_service import (
     RoadValidationError,
 )
 from backend.logging_tools.action_names import ActionNames
+from backend.logging_tools.actor import current_actor
 from backend.logging_tools.app_logger import get_logger
 from backend.logging_tools.audit_logger import AuditLogger
 from backend.logging_tools.text_rules import has_control_characters
 from backend.models.aid_request import AidRequest
+from backend.routes.auth_routes import create_auth_routes
+from backend.routes.report_routes import create_report_routes
+from backend.services.auth_service import AuthService
+from backend.services.report_service import ReportService
 from backend.services.request_service import RequestService
 from backend.services.area_service import AreaService, DuplicateAreaError
 from backend.services.camp_service import CampService
@@ -37,7 +52,44 @@ ITEM_NAME_MAX = 100
 QUANTITY_MAX = 100000
 EXPIRY_MAX = 3650
 
+
+# Every other page and route needs an admin, so a new route starts out locked.
+PUBLIC_ENDPOINTS = {
+    "home",
+    "login_page",
+    "static_files",
+    "asset_files",
+    "web_manifest",
+    "health",
+    "get_area_tree",
+    "get_areas",
+    "get_camps",
+    "get_roads",
+    "get_cut_off_areas",
+    "get_safe_routes",
+    "get_nearest_camp_route",
+    "auth.get_session",
+    "auth.sign_in",
+    "auth.sign_out",
+    "reports.submit_report",
+    "reports.track_report",
+}
+CONTENT_POLICY = (
+    "default-src 'self'; "
+    "img-src 'self' data: https://tile.openstreetmap.org; "
+    "style-src 'self' 'unsafe-inline'; "
+    "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+)
+
 app = Flask(__name__, static_folder=None)
+app.config.update(
+    SECRET_KEY=SECRET_KEY,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_SECURE=ON_VERCEL,
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    MAX_CONTENT_LENGTH=64 * 1024,
+)
 logger = get_logger("app")
 audit_logger = AuditLogger()
 request_service = RequestService(audit_logger)
@@ -55,6 +107,43 @@ undo_service = UndoService(
     area_service,
     road_service,
 )
+report_service = ReportService(
+    area_service,
+    road_service,
+    request_service,
+    audit_logger,
+)
+app.register_blueprint(create_auth_routes(AuthService(), audit_logger))
+app.register_blueprint(create_report_routes(report_service))
+
+
+@app.before_request
+def require_admin():
+    if (request.endpoint is None or request.endpoint in PUBLIC_ENDPOINTS
+            or "username" in session):
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Sign in as an admin first"}), 401
+    return redirect("/login")
+
+
+# Another server instance may have changed the database since the last request.
+@app.before_request
+def reload_shared_data():
+    if request.path.startswith("/api/"):
+        area_service.loaded = False
+        road_service.loaded = False
+        request_service.loaded = False
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["Content-Security-Policy"] = CONTENT_POLICY
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.path.startswith("/api/") or request.path == "/admin":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def api_error_response(error):
@@ -134,6 +223,18 @@ def home():
     return send_from_directory(FRONTEND_FOLDER, "index.html")
 
 
+@app.route("/login")
+def login_page():
+    if "username" in session:
+        return redirect("/admin")
+    return send_from_directory(FRONTEND_FOLDER, "login.html")
+
+
+@app.route("/admin")
+def admin_page():
+    return send_from_directory(FRONTEND_FOLDER, "admin.html")
+
+
 @app.route("/static/<path:file_name>")
 def static_files(file_name):
     return send_from_directory(FRONTEND_FOLDER, file_name)
@@ -158,11 +259,13 @@ def health():
 @app.route("/api/areas/tree")
 def get_area_tree():
     try:
-        return jsonify(area_service.tree_as_dict())
+        return jsonify(
+            area_service.tree_as_dict(report_repository.load_flooded_areas())
+        )
     except mysql.connector.Error as error:
         logger.error("Could not load area tree: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             "areas",
             str(error),
@@ -186,7 +289,7 @@ def get_areas():
     except mysql.connector.Error as error:
         logger.error("Could not load areas: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             "areas",
             str(error),
@@ -204,7 +307,7 @@ def get_area_report(area_id):
     except mysql.connector.Error as error:
         logger.error("Could not load area report: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             str(area_id),
             str(error),
@@ -217,28 +320,28 @@ def add_area():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         reason = "Request must contain JSON data"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
 
     name_value = data.get("name")
     level = data.get("level")
     if not isinstance(name_value, str) or not isinstance(level, str):
         reason = "Name and level must be text"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
 
     if has_control_characters(name_value):
         reason = "Name must contain 1 to 100 characters without control characters"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
     name = name_value.strip()
     if not name:
         reason = "Name must contain 1 to 100 characters"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
     if len(name) > 100:
         reason = "Name must contain 1 to 100 characters"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
 
     parent_value = data.get("parent_id")
@@ -252,8 +355,19 @@ def add_area():
             parent_is_valid = False
     if not parent_is_valid:
         reason = "Parent id must be a whole number"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
+
+    point = []
+    for key, limit in (("lat", 90), ("lng", 180)):
+        value = data.get(key)
+        if value is not None and (
+                isinstance(value, bool) or not isinstance(value, (int, float))
+                or not -limit <= value <= limit):
+            return jsonify({"error": "Map point is not valid"}), 400
+        point.append(value)
+    if (point[0] is None) != (point[1] is None):
+        return jsonify({"error": "Map point is not valid"}), 400
 
     valid_levels = (
         "COUNTRY",
@@ -264,7 +378,7 @@ def add_area():
     )
     if level not in valid_levels:
         reason = "Unknown area level"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, "area", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
 
     try:
@@ -277,13 +391,13 @@ def add_area():
         except ValueError as error:
             reason = str(error)
             audit_logger.log_error(
-                "admin",
+                current_actor(),
                 ActionNames.ADD_AREA,
                 str(parent_id),
                 reason,
             )
             return jsonify({"error": reason}), 400
-        node = area_service.add_area(name, level, parent_id)
+        node = area_service.add_area(name, level, parent_id, *point)
         if level == "TEHSIL":
             road_service.add_tehsil_node(node.area_id)
         details = name
@@ -293,7 +407,7 @@ def add_area():
             details,
         )
         audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.ADD_AREA,
             str(node.area_id),
             "Area added",
@@ -308,7 +422,7 @@ def add_area():
         ), 201
     except DuplicateAreaError:
         reason = "An area with this name already exists under this parent"
-        audit_logger.log_error("admin", ActionNames.ADD_AREA, name, reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, name, reason)
         return jsonify({"error": reason}), 409
     except mysql.connector.Error as error:
         if getattr(error, "errno", None) == 1062:
@@ -317,13 +431,13 @@ def add_area():
             ), 409
         logger.error("Could not add area: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             "area",
             str(error),
         )
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.ADD_AREA,
             "area",
             "Database insert failed",
@@ -340,7 +454,7 @@ def get_camps():
     except mysql.connector.Error as error:
         logger.error("Could not load camps: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             "camps",
             str(error),
@@ -484,6 +598,17 @@ def _route_area_query():
     return from_id, to_id, None
 
 
+# Public searches stay out of the audit log, or they would bury admin actions.
+def log_route_search(target, details):
+    if "username" in session:
+        audit_logger.log_action(
+            current_actor(),
+            ActionNames.RUN_ROUTE,
+            target,
+            details,
+        )
+
+
 @app.route("/api/routes/safe")
 def get_safe_routes():
     from_id, to_id, error_response = _route_area_query()
@@ -535,9 +660,7 @@ def get_safe_routes():
                     "km": km,
                     "path": _route_path(path),
                 }
-        audit_logger.log_action(
-            "admin",
-            ActionNames.RUN_ROUTE,
+        log_route_search(
             str(from_id) + " to " + str(to_id),
             "Safe route search",
         )
@@ -574,12 +697,7 @@ def get_nearest_camp_route():
             from_id,
             people,
         )
-        audit_logger.log_action(
-            "admin",
-            ActionNames.RUN_ROUTE,
-            str(from_id),
-            "Nearest camp route search",
-        )
+        log_route_search(str(from_id), "Nearest camp route search")
         if result is None:
             if has_room:
                 reason = "No camp with enough room is reachable over open roads"
@@ -630,7 +748,7 @@ def add_camp():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         reason = "Request must contain JSON data"
-        audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
         return jsonify({"error": reason}), 400
 
     name = text_value(data, "name")
@@ -640,13 +758,13 @@ def add_camp():
 
     if not name or not district:
         reason = "Name and district are required"
-        audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
         return jsonify({"error": reason}), 400
 
     for value, label in ((name, "Camp name"), (district, "District")):
         if has_control_characters(value):
             reason = label + " cannot contain line breaks"
-            audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
+            audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
             return jsonify({"error": reason}), 400
 
     length_checks = [
@@ -656,7 +774,7 @@ def add_camp():
     for value, maximum, label, action in length_checks:
         if len(value) > maximum:
             reason = label + " must be " + str(maximum) + " characters or less"
-            audit_logger.log_error("admin", action, "camp", reason)
+            audit_logger.log_error(current_actor(), action, "camp", reason)
             return jsonify({"error": reason}), 400
 
     if isinstance(capacity_value, bool):
@@ -672,7 +790,7 @@ def add_camp():
 
     if not capacity_is_valid:
         reason = "Capacity must be a whole number from 1 to 100000"
-        audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
         return jsonify({"error": reason}), 400
 
     area_id = None
@@ -687,7 +805,7 @@ def add_camp():
                 area_is_valid = False
         if not area_is_valid:
             reason = "Area id must be a whole number"
-            audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
+            audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
             return jsonify({"error": reason}), 400
 
     try:
@@ -697,7 +815,7 @@ def add_camp():
             area = area_service.tree.find(area_id)
             if area is None:
                 audit_logger.log_error(
-                    "admin",
+                    current_actor(),
                     ActionNames.ADD_CAMP,
                     str(area_id),
                     "Area not found",
@@ -705,7 +823,7 @@ def add_camp():
                 return jsonify({"error": "Area not found"}), 404
             if area.level not in ("TEHSIL", "UNION_COUNCIL"):
                 audit_logger.log_error(
-                    "admin",
+                    current_actor(),
                     ActionNames.ADD_CAMP,
                     str(area_id),
                     "Area must be a TEHSIL or UNION_COUNCIL",
@@ -715,7 +833,7 @@ def add_camp():
                 ), 400
         if camp_repository.camp_exists_by_name_and_district(name, district):
             reason = "A camp with this name and district already exists"
-            audit_logger.log_error("admin", ActionNames.ADD_CAMP, "camp", reason)
+            audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
             return jsonify({"error": reason}), 409
         camp_id, created_at = camp_repository.insert_camp(
             name,
@@ -730,7 +848,7 @@ def add_camp():
             name,
         )
         audit_logger.log_action(
-            "admin",
+            current_actor(),
             ActionNames.ADD_CAMP,
             str(camp_id),
             "Camp added",
@@ -738,13 +856,13 @@ def add_camp():
     except mysql.connector.Error as error:
         logger.error("Could not add camp: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             "camp",
             str(error),
         )
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.ADD_CAMP,
             "camp",
             "Database insert failed",
@@ -788,7 +906,7 @@ def add_request():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         reason = "Request must contain JSON data"
-        audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
         return jsonify({"error": reason}), 400
 
     area_name = text_value(data, "area_name")
@@ -798,23 +916,23 @@ def add_request():
 
     if not area_name or not needs:
         reason = "Area name and needs are required"
-        audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
         return jsonify({"error": reason}), 400
 
     for value, label in ((area_name, "Area name"), (needs, "Needs")):
         if has_control_characters(value):
             reason = label + " cannot contain line breaks"
-            audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
+            audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
             return jsonify({"error": reason}), 400
 
     if len(area_name) > AREA_NAME_MAX:
         reason = "Area name must be 100 characters or less"
-        audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
         return jsonify({"error": reason}), 400
 
     if len(needs) > NEEDS_MAX:
         reason = "Needs must be 255 characters or less"
-        audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
         return jsonify({"error": reason}), 400
 
     if isinstance(severity_value, bool):
@@ -828,7 +946,7 @@ def add_request():
 
     if not severity_is_valid:
         reason = "Severity must be a whole number from 1 to 5"
-        audit_logger.log_error("admin", ActionNames.ADD_REQUEST, "request", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
         return jsonify({"error": reason}), 400
 
     area_id = None
@@ -844,7 +962,7 @@ def add_request():
         if not area_is_valid:
             reason = "Area id must be a whole number"
             audit_logger.log_error(
-                "admin",
+                current_actor(),
                 ActionNames.ADD_REQUEST,
                 "request",
                 reason,
@@ -858,7 +976,7 @@ def add_request():
             area = area_service.tree.find(area_id)
             if area is None:
                 audit_logger.log_error(
-                    "admin",
+                    current_actor(),
                     ActionNames.ADD_REQUEST,
                     str(area_id),
                     "Area not found",
@@ -866,7 +984,7 @@ def add_request():
                 return jsonify({"error": "Area not found"}), 404
             if area.level not in ("TEHSIL", "UNION_COUNCIL"):
                 audit_logger.log_error(
-                    "admin",
+                    current_actor(),
                     ActionNames.ADD_REQUEST,
                     str(area_id),
                     "Area must be a TEHSIL or UNION_COUNCIL",
@@ -890,7 +1008,7 @@ def add_request():
     except mysql.connector.Error as error:
         logger.error("Could not add aid request: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             "request",
             str(error),
@@ -918,7 +1036,7 @@ def get_served_requests():
     except mysql.connector.Error as error:
         logger.error("Could not load served requests: %s", error)
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.SYSTEM_ERROR,
             "served_requests",
             str(error),
@@ -1040,20 +1158,20 @@ def add_supply(camp_id):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         reason = "Request must contain JSON data"
-        audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
     item_name = text_value(data, "item_name")
     if not item_name:
         reason = "Item name is required"
-        audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
     if has_control_characters(item_name):
         reason = "Item name cannot contain line breaks"
-        audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
     if len(item_name) > ITEM_NAME_MAX:
         reason = "Item name must be 100 characters or less"
-        audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
     quantity, reason = validate_supply_number(
         data.get("quantity"),
@@ -1062,7 +1180,7 @@ def add_supply(camp_id):
         False,
     )
     if reason is not None:
-        audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
     expiry_days, reason = validate_supply_number(
         data.get("expiry_days"),
@@ -1071,7 +1189,7 @@ def add_supply(camp_id):
         True,
     )
     if reason is not None:
-        audit_logger.log_error("admin", ActionNames.ADD_SUPPLY, "supply", reason)
+        audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
     try:
         batch = supply_service.add_supply(
@@ -1094,7 +1212,7 @@ def issue_supplies(camp_id):
     if not isinstance(data, dict):
         reason = "Request must contain JSON data"
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.ISSUE_SUPPLIES,
             "supply",
             reason,
@@ -1104,7 +1222,7 @@ def issue_supplies(camp_id):
     if not item_name:
         reason = "Item name is required"
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.ISSUE_SUPPLIES,
             "supply",
             reason,
@@ -1113,7 +1231,7 @@ def issue_supplies(camp_id):
     if has_control_characters(item_name):
         reason = "Item name cannot contain line breaks"
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.ISSUE_SUPPLIES,
             "supply",
             reason,
@@ -1122,7 +1240,7 @@ def issue_supplies(camp_id):
     if len(item_name) > ITEM_NAME_MAX:
         reason = "Item name must be 100 characters or less"
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.ISSUE_SUPPLIES,
             "supply",
             reason,
@@ -1136,7 +1254,7 @@ def issue_supplies(camp_id):
     )
     if reason is not None:
         audit_logger.log_error(
-            "admin",
+            current_actor(),
             ActionNames.ISSUE_SUPPLIES,
             "supply",
             reason,
@@ -1174,6 +1292,8 @@ def perform_undo():
         result = undo_service.perform_undo()
         if result is None:
             return jsonify({"error": "Nothing to undo"}), 404
+        if "error" in result:
+            return jsonify(result), 409
         return jsonify(result)
     except mysql.connector.Error as error:
         logger.error("Could not undo action: %s", error)
@@ -1184,7 +1304,7 @@ def register_occupancy(camp_id, action_name):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         reason = "Request must contain JSON data"
-        audit_logger.log_error("admin", action_name, str(camp_id), reason)
+        audit_logger.log_error(current_actor(), action_name, str(camp_id), reason)
         return jsonify({"error": reason}), 400
     people, reason = validate_supply_number(
         data.get("people"),
@@ -1193,7 +1313,7 @@ def register_occupancy(camp_id, action_name):
         False,
     )
     if reason is not None:
-        audit_logger.log_error("admin", action_name, str(camp_id), reason)
+        audit_logger.log_error(current_actor(), action_name, str(camp_id), reason)
         return jsonify({"error": reason}), 400
     try:
         service = CampService([], audit_logger)

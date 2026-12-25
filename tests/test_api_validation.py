@@ -10,6 +10,7 @@ sys.path.insert(0, str(PROJECT_FOLDER))
 os.environ["AUDIT_LOG_FILE"] = str(PROJECT_FOLDER / "logs" / "test_api_audit.log")
 
 from backend.app import app
+from tests.admin_client import admin_client
 from backend.database import camp_repository
 
 
@@ -37,7 +38,7 @@ def check(label, condition):
 
 
 def main():
-    client = app.test_client()
+    client = admin_client(app)
     request_base = {"area_name": "Area", "needs": "Water", "severity": 1}
     unicode_characters = ("\u2028", "\u2029", "\u0085")
     response = client.post(

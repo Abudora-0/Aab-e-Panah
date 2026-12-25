@@ -11,6 +11,7 @@ os.environ["AUDIT_LOG_FILE"] = str(
 )
 
 from backend.app import app
+from tests.admin_client import admin_client
 from backend.app import area_service
 from backend.app import request_service
 from backend.database import camp_repository
@@ -60,7 +61,7 @@ def delete_requests(request_ids):
 
 def main():
     global failures
-    client = app.test_client()
+    client = admin_client(app)
     camp_ids = []
     request_ids = []
 
@@ -152,11 +153,23 @@ def main():
             client.post(
                 "/api/areas",
                 json={
-                    "name": "Mehar UC-1",
-                    "level": "UNION_COUNCIL",
-                    "parent_id": mehar_id,
+                    "name": "Mehar",
+                    "level": "TEHSIL",
+                    "parent_id": dadu_district_id,
                 },
             ).status_code == 409,
+        )
+        check(
+            "half a map point returns 400",
+            client.post(
+                "/api/areas",
+                json={
+                    "name": "Half Point UC",
+                    "level": "UNION_COUNCIL",
+                    "parent_id": mehar_id,
+                    "lat": 27.2,
+                },
+            ).status_code == 400,
         )
         check(
             "unknown parent returns 404",

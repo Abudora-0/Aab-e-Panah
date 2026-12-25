@@ -1,6 +1,7 @@
 # This file holds project configuration.
 
 import os
+import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -16,8 +17,14 @@ DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "aab_e_panah")
 DB_SSL_CA = os.getenv("DB_SSL_CA", "")
 
+ON_VERCEL = bool(os.getenv("VERCEL"))
+
+# This key signs the admin cookie. Without one, a restart signs everybody out.
+SECRET_KEY_IS_SET = bool(os.getenv("SECRET_KEY"))
+SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+
 # Vercel functions can only write inside /tmp.
-if os.getenv("VERCEL"):
+if ON_VERCEL:
     DEFAULT_LOG_FOLDER = Path("/tmp/aab-e-panah-logs")
 else:
     DEFAULT_LOG_FOLDER = PROJECT_FOLDER / "logs"

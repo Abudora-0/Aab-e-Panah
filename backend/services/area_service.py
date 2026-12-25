@@ -5,6 +5,12 @@ from backend.database import request_repository
 from backend.structures.area_tree import AreaTree
 
 
+CLEAR = "CLEAR"
+WATCH = "WATCH"
+FLOODED = "FLOODED"
+STATUS_NAMES = (CLEAR, WATCH, FLOODED)
+FLOODED_SEVERITY = 3
+
 class DuplicateAreaError(ValueError):
     pass
 
@@ -25,27 +31,67 @@ class AreaService:
     # time: O(n)
     def ensure_loaded(self):
         if not self.loaded:
-            self.tree.build_from_rows(self.area_store.load_all_areas())
+            tree = AreaTree()
+            tree.build_from_rows(self.area_store.load_all_areas())
+            self.tree = tree
             self.loaded = True
 
     # time: O(n)
-    def tree_as_dict(self):
+    def tree_as_dict(self, flooded_areas=()):
         self.ensure_loaded()
         if self.tree.root is None:
             return None
+        statuses = self.area_statuses(flooded_areas)
 
         def make_branch(node):
             children = []
             for child in node.children.to_list():
                 children.append(make_branch(child))
+            status, flooded_count = statuses[node.area_id]
             return {
                 "area_id": node.area_id,
                 "name": node.name,
                 "level": node.level,
+                "pcode": node.pcode,
+                "lat": node.lat,
+                "lng": node.lng,
+                "status": STATUS_NAMES[status],
+                "flooded_count": flooded_count,
+                "exposed_people": node.exposed_people,
+                "exposed_percent": node.exposed_percent,
+                "exposed_from": (
+                    str(node.exposed_from) if node.exposed_from else None
+                ),
                 "children": children,
             }
 
         return make_branch(self.tree.root)
+
+    # Every parent takes the worst status below it, so red leads down to the
+    # flooded area. Backwards preorder finishes all children before a parent.
+    # time: O(n)
+    def area_statuses(self, flooded_areas):
+        statuses = {}
+        for area_id in self.tree.nodes:
+            statuses[area_id] = [0, 0]
+        for area_id, severity in flooded_areas:
+            if area_id not in statuses:
+                continue
+            if severity >= FLOODED_SEVERITY:
+                statuses[area_id] = [2, 1]
+            elif statuses[area_id][0] == 0:
+                statuses[area_id] = [1, 0]
+
+        order = self.tree.preorder_ids(self.tree.root.area_id)
+        for area_id in reversed(order):
+            parent = self.tree.find(area_id).parent
+            if parent is None:
+                continue
+            level, flooded_count = statuses[area_id]
+            totals = statuses[parent.area_id]
+            totals[0] = max(totals[0], level)
+            totals[1] += flooded_count
+        return statuses
 
     # time: O(n)
     def flat_list(self, level=None):
@@ -102,7 +148,7 @@ class AreaService:
         return report
 
     # time: O(n)
-    def add_area(self, name, level, parent_id):
+    def add_area(self, name, level, parent_id, lat=None, lng=None):
         self.ensure_loaded()
         parent = self.tree.find(parent_id)
         if parent is None:
@@ -113,9 +159,20 @@ class AreaService:
                 "Area name already exists under this parent"
             )
 
-        area_id = self.area_store.insert_area(name, level, parent_id)
-        self.tree.add_child(parent_id, area_id, name, level)
-        return self.tree.find(area_id)
+        area_id = self.area_store.insert_area(
+            name,
+            level,
+            parent_id,
+            lat,
+            lng,
+        )
+        # Another request may have reloaded the tree with this area in it.
+        if self.tree.find(area_id) is None:
+            self.tree.add_child(parent_id, area_id, name, level)
+        node = self.tree.find(area_id)
+        node.lat = lat
+        node.lng = lng
+        return node
 
     # time: O(n)
     def remove_leaf(self, area_id):

@@ -12,6 +12,7 @@ AUDIT_FILE.write_text("", encoding="utf-8")
 import mysql.connector
 
 from backend.app import app
+from tests.admin_client import admin_client
 from backend.app import area_service
 from backend.app import audit_logger
 from backend.app import road_service
@@ -46,25 +47,25 @@ def reset_graph():
 
 def main():
     global failures
-    client = app.test_client()
+    client = admin_client(app)
     created_road_id = None
     changed_road_ids = []
     undo_manager.clear()
     try:
-        charsadda = area_id("Charsadda", "TEHSIL")
-        tangi = area_id("Tangi", "TEHSIL")
-        shabqadar = area_id("Shabqadar", "TEHSIL")
-        pabbi = area_id("Pabbi", "TEHSIL")
-        charsadda_nowshera = road_service.road_store.load_all_roads()
-        check("sample road network has 22 roads", len(charsadda_nowshera) == 22)
+        jhang = area_id("Jhang", "TEHSIL")
+        gujrat = area_id("Gujrat", "TEHSIL")
+        shorkot = area_id("Shorkot", "TEHSIL")
+        pasrur = area_id("Pasrur", "TEHSIL")
+        all_roads = road_service.road_store.load_all_roads()
+        check("road network has 129 roads", len(all_roads) == 129)
 
         roads_response = client.get("/api/roads")
         check(
             "road list returns names and status",
             roads_response.status_code == 200
-            and len(roads_response.json) == 22
+            and len(roads_response.json) == 129
             and "area_a_name" in roads_response.json[0]
-            and roads_response.json[0]["status"] == "OPEN",
+            and len(roads_response.json[0]["path"]) > 1,
         )
         check(
             "invalid road JSON returns 400",
@@ -79,19 +80,19 @@ def main():
             client.post(
                 "/api/roads",
                 json={
-                    "from_area_id": charsadda,
-                    "to_area_id": charsadda,
+                    "from_area_id": jhang,
+                    "to_area_id": jhang,
                     "distance_km": 10,
                 },
             ).status_code == 400,
         )
-        district_id = area_id("Charsadda", "DISTRICT")
+        district_id = area_id("Jhang", "DISTRICT")
         check(
             "non-tehsil returns 400",
             client.post(
                 "/api/roads",
                 json={
-                    "from_area_id": charsadda,
+                    "from_area_id": jhang,
                     "to_area_id": district_id,
                     "distance_km": 10,
                 },
@@ -102,8 +103,8 @@ def main():
             client.post(
                 "/api/roads",
                 json={
-                    "from_area_id": tangi,
-                    "to_area_id": area_id("Nowshera", "TEHSIL"),
+                    "from_area_id": gujrat,
+                    "to_area_id": pasrur,
                     "distance_km": 0,
                 },
             ).status_code == 400,
@@ -113,8 +114,8 @@ def main():
             client.post(
                 "/api/roads",
                 json={
-                    "from_area_id": tangi,
-                    "to_area_id": area_id("Nowshera", "TEHSIL"),
+                    "from_area_id": gujrat,
+                    "to_area_id": pasrur,
                     "distance_km": 2001,
                 },
             ).status_code == 400,
@@ -122,8 +123,8 @@ def main():
         added = client.post(
             "/api/roads",
             json={
-                "from_area_id": tangi,
-                "to_area_id": area_id("Nowshera", "TEHSIL"),
+                "from_area_id": gujrat,
+                "to_area_id": pasrur,
                 "distance_km": 26,
             },
         )
@@ -133,8 +134,8 @@ def main():
             reverse_duplicate = client.post(
                 "/api/roads",
                 json={
-                    "from_area_id": area_id("Nowshera", "TEHSIL"),
-                    "to_area_id": tangi,
+                    "from_area_id": pasrur,
+                    "to_area_id": gujrat,
                     "distance_km": 26,
                 },
             )
@@ -150,40 +151,40 @@ def main():
             )
             created_road_id = None
 
-        charsadda_nowshera_id = None
+        jhang_shorkot_id = None
         for road in road_repository.load_all_roads():
             a_name = area_service.tree.find(road[1]).name
             b_name = area_service.tree.find(road[2]).name
-            if {a_name, b_name} == {"Charsadda", "Nowshera"}:
-                charsadda_nowshera_id = road[0]
+            if {a_name, b_name} == {"Jhang", "Shorkot"}:
+                jhang_shorkot_id = road[0]
                 break
         blocked = client.post(
-            "/api/roads/" + str(charsadda_nowshera_id) + "/block"
+            "/api/roads/" + str(jhang_shorkot_id) + "/block"
         )
         check("blocking road succeeds", blocked.status_code == 200)
-        changed_road_ids.append(charsadda_nowshera_id)
+        changed_road_ids.append(jhang_shorkot_id)
         check(
             "blocking an already flooded road returns 409",
             client.post(
-                "/api/roads/" + str(charsadda_nowshera_id) + "/block"
+                "/api/roads/" + str(jhang_shorkot_id) + "/block"
             ).status_code == 409,
         )
         undo_block = client.post("/api/undo")
         check(
             "undo block restores open road",
             undo_block.status_code == 200
-            and road_repository.find_road(charsadda_nowshera_id)[4] == "OPEN",
+            and road_repository.find_road(jhang_shorkot_id)[4] == "OPEN",
         )
         check(
             "opening a flooded road succeeds",
             client.post(
-                "/api/roads/" + str(charsadda_nowshera_id) + "/block"
+                "/api/roads/" + str(jhang_shorkot_id) + "/block"
             ).status_code == 200
             and client.post(
-                "/api/roads/" + str(charsadda_nowshera_id) + "/open"
+                "/api/roads/" + str(jhang_shorkot_id) + "/open"
             ).status_code == 200,
         )
-        changed_road_ids.append(charsadda_nowshera_id)
+        changed_road_ids.append(jhang_shorkot_id)
         undo_manager.clear()
         for action_name in ("ADD_ROAD", "BLOCK_ROAD"):
             undo_manager.record_action(action_name, "999999", "Gone road")
@@ -195,41 +196,45 @@ def main():
                 and undo_manager.count() == 0,
             )
 
-        first_routes = client.get(
-            "/api/routes/safe?from=" + str(charsadda) + "&to=" + str(pabbi)
+        bahrain = area_id("Bahrain", "TEHSIL")
+        barikot = area_id("Barikot", "TEHSIL")
+        khawaza_khela = area_id("Khawaza Khela", "TEHSIL")
+        route_url = (
+            "/api/routes/safe?from=" + str(bahrain) + "&to=" + str(barikot)
         )
+        first_routes = client.get(route_url).json
         check(
             "route search shows different BFS and Dijkstra choices",
-            first_routes.status_code == 200
-            and first_routes.json["fewest_roads"]["km"] == 90
-            and first_routes.json["shortest_distance"]["km"] == 44
-            and first_routes.json["same_route"] is False,
+            first_routes["shortest_distance"]["km"]
+            < first_routes["fewest_roads"]["km"]
+            and first_routes["same_route"] is False,
         )
-        client.post("/api/roads/" + str(charsadda_nowshera_id) + "/block")
-        changed_road_ids.append(charsadda_nowshera_id)
-        changed_routes = client.get(
-            "/api/routes/safe?from=" + str(charsadda) + "&to=" + str(pabbi)
-        )
+        shortcut_id = None
+        for road in road_repository.load_all_roads():
+            if {road[1], road[2]} == {bahrain, khawaza_khela}:
+                shortcut_id = road[0]
+        client.post("/api/roads/" + str(shortcut_id) + "/block")
+        changed_road_ids.append(shortcut_id)
+        changed_routes = client.get(route_url).json
         check(
-            "flooding a connection changes route results",
-            changed_routes.status_code == 200
-            and changed_routes.json["fewest_roads"]["km"] == 90
-            and changed_routes.json["shortest_distance"]["km"] == 90,
+            "flooding a road makes the shortest route longer",
+            changed_routes["shortest_distance"]["km"]
+            > first_routes["shortest_distance"]["km"],
         )
-        client.post("/api/roads/" + str(charsadda_nowshera_id) + "/open")
+        client.post("/api/roads/" + str(shortcut_id) + "/open")
         undo_manager.clear()
 
-        shabqadar_road_ids = []
+        shorkot_road_ids = []
         for road in road_repository.load_all_roads():
             endpoints = {road[1], road[2]}
-            if shabqadar in endpoints:
+            if shorkot in endpoints:
                 road_id = road[0]
                 if client.post("/api/roads/" + str(road_id) + "/block").status_code == 200:
-                    shabqadar_road_ids.append(road_id)
+                    shorkot_road_ids.append(road_id)
                     changed_road_ids.append(road_id)
         no_route = client.get(
-            "/api/routes/safe?from=" + str(charsadda)
-            + "&to=" + str(shabqadar)
+            "/api/routes/safe?from=" + str(jhang)
+            + "&to=" + str(shorkot)
         )
         cutoff = client.get("/api/roads/cut-off")
         check(
@@ -237,16 +242,16 @@ def main():
             no_route.status_code == 200
             and not no_route.json["fewest_roads"]["found"]
             and any(
-                item["area_id"] == shabqadar
+                item["area_id"] == shorkot
                 for item in cutoff.json["areas"]
             ),
         )
-        for road_id in shabqadar_road_ids:
+        for road_id in shorkot_road_ids:
             client.post("/api/roads/" + str(road_id) + "/open")
         undo_manager.clear()
 
         nearest = client.get(
-            "/api/routes/nearest-camp?from=" + str(charsadda)
+            "/api/routes/nearest-camp?from=" + str(jhang)
             + "&people=100000"
         )
         check(
@@ -261,7 +266,7 @@ def main():
         check(
             "unknown area returns 404",
             client.get(
-                "/api/routes/safe?from=999999999&to=" + str(charsadda)
+                "/api/routes/safe?from=999999999&to=" + str(jhang)
             ).status_code == 404,
         )
         check(

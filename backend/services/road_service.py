@@ -1,3 +1,5 @@
+import json
+
 from backend.algorithms.graph_search import (
     bfs_route,
     cut_off_nodes,
@@ -6,6 +8,7 @@ from backend.algorithms.graph_search import (
 )
 from backend.database import camp_repository
 from backend.database import road_repository
+from backend.logging_tools.actor import current_actor
 from backend.structures.road_graph import RoadGraph
 
 
@@ -36,6 +39,7 @@ class RoadService:
         self.audit_logger = audit_logger
         self.undo_manager = undo_manager
         self.graph = RoadGraph()
+        self.paths = {}
         self.loaded = False
 
     # time: O(V + E)
@@ -43,32 +47,30 @@ class RoadService:
         if self.loaded:
             return
         self.area_service.ensure_loaded()
+        graph = RoadGraph()
+        paths = {}
         for area_id, node in self.area_service.tree.nodes.items():
             if node.level == "TEHSIL":
-                self.graph.add_node(area_id)
-        for road_id, a_id, b_id, distance_km, status in (
-            self.road_store.load_all_roads()
-        ):
-            self.graph.add_road(
-                road_id,
-                a_id,
-                b_id,
-                distance_km,
-                status,
-            )
+                graph.add_node(area_id)
+        for row in self.road_store.load_all_roads():
+            graph.add_road(*row[:5])
+            if len(row) > 5 and row[5]:
+                paths[row[0]] = json.loads(row[5])
+        self.graph = graph
+        self.paths = paths
         self.loaded = True
 
-    # time: O(R + V)
+    # time: O(V + E)
     def list_roads(self):
         self.ensure_loaded()
         roads = []
         seen = set()
-        for edges in self.graph.adjacency.values():
+        for area_id, edges in self.graph.adjacency.items():
             for edge in edges.to_list():
                 if edge.road_id in seen:
                     continue
                 seen.add(edge.road_id)
-                roads.append(self._road_to_dict(edge))
+                roads.append(self._road_to_dict(area_id, edge))
         return roads
 
     # time: O(V + E)
@@ -112,7 +114,7 @@ class RoadService:
             )
         if self.audit_logger is not None:
             self.audit_logger.log_action(
-                "admin",
+                current_actor(),
                 "ADD_ROAD",
                 str(road_id),
                 "Added road " + details,
@@ -139,7 +141,7 @@ class RoadService:
             )
         if self.audit_logger is not None:
             self.audit_logger.log_action(
-                "admin",
+                current_actor(),
                 "BLOCK_ROAD",
                 str(road_id),
                 "Blocked road " + details,
@@ -166,7 +168,7 @@ class RoadService:
             )
         if self.audit_logger is not None:
             self.audit_logger.log_action(
-                "admin",
+                current_actor(),
                 "UNBLOCK_ROAD",
                 str(road_id),
                 "Opened road " + details,
@@ -332,22 +334,17 @@ class RoadService:
         b_node = self.area_service.tree.find(b_id)
         return a_node.name + " to " + b_node.name
 
-    # time: O(V)
-    def _road_to_dict(self, edge):
-        for area_id, edges in self.graph.adjacency.items():
-            for candidate in edges.to_list():
-                if candidate.road_id == edge.road_id:
-                    a_id = min(area_id, candidate.neighbor_id)
-                    b_id = max(area_id, candidate.neighbor_id)
-                    a_node = self.area_service.tree.find(a_id)
-                    b_node = self.area_service.tree.find(b_id)
-                    return {
-                        "road_id": edge.road_id,
-                        "area_a_id": a_id,
-                        "area_a_name": a_node.name,
-                        "area_b_id": b_id,
-                        "area_b_name": b_node.name,
-                        "distance_km": edge.distance_km,
-                        "status": edge.status,
-                    }
-        return None
+    # time: O(1)
+    def _road_to_dict(self, area_id, edge):
+        a_id = min(area_id, edge.neighbor_id)
+        b_id = max(area_id, edge.neighbor_id)
+        return {
+            "road_id": edge.road_id,
+            "area_a_id": a_id,
+            "area_a_name": self.area_service.tree.find(a_id).name,
+            "area_b_id": b_id,
+            "area_b_name": self.area_service.tree.find(b_id).name,
+            "distance_km": edge.distance_km,
+            "status": edge.status,
+            "path": self.paths.get(edge.road_id),
+        }

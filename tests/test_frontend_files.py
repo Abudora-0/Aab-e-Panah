@@ -1,31 +1,36 @@
+import csv
 import re
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INDEX = ROOT / "frontend" / "index.html"
 FRONTEND = ROOT / "frontend"
+PAGES = [FRONTEND / name for name in ("index.html", "login.html", "admin.html")]
 
 
-def check_linked_files():
-    html = INDEX.read_text(encoding="utf-8")
+def check_linked_files(page):
+    html = page.read_text(encoding="utf-8")
     links = re.findall(r'\bhref="([^"]+)"', html)
     scripts = re.findall(r'<script[^>]+src="([^"]+)"', html)
     images = re.findall(r'<img[^>]+src="([^"]+)"', html)
     css_paths = []
-    for css_file in (FRONTEND / "css").glob("*.css"):
+    css_files = list((FRONTEND / "css").glob("*.css"))
+    css_files.append(FRONTEND / "vendor" / "leaflet" / "leaflet.css")
+    for css_file in css_files:
         css_text = css_file.read_text(encoding="utf-8")
         css_paths.extend(re.findall(r'url\(["\']?([^"\')]+)', css_text))
     paths = links + scripts + images + css_paths
     missing = []
     for path in paths:
-        if path.startswith("#"):
+        if path.startswith(("#", "tel:")) or path in ("/", "/login"):
             continue
         path = path.split("#", 1)[0]
         if path.startswith("/static/"):
             relative_path = path.removeprefix("/static/")
         elif path.startswith("/"):
             relative_path = path.removeprefix("/")
+        elif path.startswith("images/"):
+            relative_path = "vendor/leaflet/" + path
         else:
             relative_path = path
         if not (FRONTEND / relative_path).exists():
@@ -33,8 +38,8 @@ def check_linked_files():
     return not missing
 
 
-def check_no_external_links():
-    html = INDEX.read_text(encoding="utf-8")
+def check_no_external_links(page):
+    html = page.read_text(encoding="utf-8")
     return not re.search(r'\b(?:href|src)="https?://', html, re.IGNORECASE)
 
 
@@ -42,6 +47,9 @@ def check_vendor_files():
     expected_files = [
         "vendor/gsap/gsap.min.js",
         "vendor/gsap/ScrollTrigger.min.js",
+        "vendor/leaflet/leaflet.js",
+        "vendor/leaflet/leaflet.css",
+        "vendor/leaflet/LICENSE",
         "vendor/lucide/sprite.svg",
         "vendor/lucide/LICENSE",
         "vendor/fonts/bricolage-grotesque-latin-400-normal.woff2",
@@ -59,8 +67,8 @@ def check_vendor_files():
     return all((FRONTEND / path).is_file() for path in expected_files)
 
 
-def check_image_alt_text():
-    html = INDEX.read_text(encoding="utf-8")
+def check_image_alt_text(page):
+    html = page.read_text(encoding="utf-8")
     images = re.findall(r"<img\b[^>]*>", html)
     for image in images:
         if not re.search(r'\balt="[^"]+"', image):
@@ -68,13 +76,13 @@ def check_image_alt_text():
     return True
 
 
-def check_no_placeholder_logos():
-    html = INDEX.read_text(encoding="utf-8")
+def check_no_placeholder_logos(page):
+    html = page.read_text(encoding="utf-8")
     return "logo.svg" not in html and "favicon.svg" not in html
 
 
-def check_unique_ids():
-    html = INDEX.read_text(encoding="utf-8")
+def check_unique_ids(page):
+    html = page.read_text(encoding="utf-8")
     ids = re.findall(r'\bid="([^"]+)"', html)
     return len(ids) == len(set(ids))
 
@@ -94,14 +102,48 @@ def check_empty_camps_message():
     return True
 
 
-def check_script_ids():
-    html = INDEX.read_text(encoding="utf-8")
+def page_scripts(page):
+    html = page.read_text(encoding="utf-8")
+    return re.findall(r'src="/static/js/([^"]+)"', html)
+
+
+# Every id a script asks for must be on the page that loads the script.
+def check_script_ids(page):
+    html = page.read_text(encoding="utf-8")
     ids = set(re.findall(r'\bid="([^"]+)"', html))
     script_ids = set()
+    for name in page_scripts(page):
+        content = (FRONTEND / "js" / name).read_text(encoding="utf-8")
+        script_ids.update(re.findall(r'getElementById\("([^"]+)"\)', content))
+    missing = script_ids - ids
+    if missing:
+        print(page.name, "has no", sorted(missing))
+    return not missing
+
+
+# Icons are looked up by name, so a typo would only show as an empty space.
+def check_icons_exist():
+    sprite = (FRONTEND / "vendor/lucide/sprite.svg").read_text(encoding="utf-8")
+    known = set(re.findall(r'<symbol id="([^"]+)"', sprite))
+    used = set()
+    for page in PAGES:
+        used.update(re.findall(r'sprite\.svg#([\w-]+)', page.read_text(encoding="utf-8")))
     for script in (FRONTEND / "js").glob("*.js"):
         content = script.read_text(encoding="utf-8")
-        script_ids.update(re.findall(r'getElementById\("([^"]+)"\)', content))
-    return script_ids.issubset(ids)
+        used.update(re.findall(r'makeIcon\("([\w-]+)"', content))
+        used.update(re.findall(r'icon: "([\w-]+)"', content))
+    return used <= known
+
+
+# The public page must not carry anything that belongs to the admins.
+def check_public_page_is_separate():
+    html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    admin_ids = ("supplies", "aid-requests", "undo", "audit-log", "area-form")
+    admin_scripts = {"supplies.js", "undo.js", "audit.js", "reports.js"}
+    return (
+        not any('id="' + name + '"' in html for name in admin_ids)
+        and not admin_scripts & set(page_scripts(FRONTEND / "index.html"))
+    )
 
 
 def check_no_inner_html():
@@ -170,7 +212,7 @@ def check_supply_head_label_is_set_once():
 
 
 def check_area_section_files_and_ids():
-    html = INDEX.read_text(encoding="utf-8")
+    html = (FRONTEND / "admin.html").read_text(encoding="utf-8")
     required_ids = (
         "areas",
         "area-tree",
@@ -206,23 +248,25 @@ def check_css_variables_defined():
     return used <= defined
 
 
-def check_road_map_colors_use_theme():
-    style = (FRONTEND / "css" / "style.css").read_text(encoding="utf-8")
-    start = style.index(".province-kp .map-node-circle")
-    end = style.index(".route-shortest-card")
-    return not re.search(r"#[0-9a-fA-F]{3,8}", style[start:end])
+# Places and roads come from the database, never from the scripts.
+def check_no_place_names_in_scripts():
+    data = ROOT / "backend" / "database" / "data" / "areas.csv"
+    with data.open(encoding="utf-8", newline="") as source:
+        names = {row["name"] for row in csv.DictReader(source)
+                 if row["level"] != "COUNTRY"}
+    for script in (FRONTEND / "js").glob("*.js"):
+        content = script.read_text(encoding="utf-8")
+        for name in names:
+            if re.search(r"\b" + re.escape(name) + r"\b", content):
+                print(script.name, "names", name)
+                return False
+    return True
 
 
 def run_checks():
     checks = [
-        check_linked_files(),
-        check_no_external_links(),
         check_vendor_files(),
-        check_script_ids(),
-        check_unique_ids(),
         check_no_inner_html(),
-        check_image_alt_text(),
-        check_no_placeholder_logos(),
         check_empty_camps_message(),
         check_motion_and_focus_rules(),
         check_submit_loading_is_not_on_click(),
@@ -230,8 +274,21 @@ def run_checks():
         check_supply_head_label_is_set_once(),
         check_area_section_files_and_ids(),
         check_css_variables_defined(),
-        check_road_map_colors_use_theme(),
+        check_icons_exist(),
+        check_public_page_is_separate(),
+        check_no_place_names_in_scripts(),
     ]
+    for page in PAGES:
+        checks += [
+            check_linked_files(page),
+            check_no_external_links(page),
+            check_script_ids(page),
+            check_unique_ids(page),
+            check_image_alt_text(page),
+            check_no_placeholder_logos(page),
+        ]
+    if not all(checks):
+        print("Failed checks:", [i for i, ok in enumerate(checks) if not ok])
     return len([check for check in checks if not check])
 
 
