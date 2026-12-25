@@ -1,0 +1,379 @@
+.map-card {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-foam);
+}
+
+.map-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.map-toolbar h3 {
+    margin: 0;
+}
+
+/* The map keeps its own stacking, so its controls stay under the header. */
+.flood-map {
+    z-index: 0;
+    height: 400px;
+    isolation: isolate;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
+    font-family: var(--font-body);
+}
+
+.flood-map-tall {
+    height: 560px;
+}
+
+.flood-map.is-picking,
+.flood-map.is-picking .leaflet-interactive {
+    cursor: crosshair;
+}
+
+/* A quiet base map lets the status colours stand out. */
+.leaflet-tile-pane {
+    filter: saturate(0.5) brightness(1.04);
+}
+
+:root[data-theme="night"] .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) saturate(0.5) brightness(0.9) contrast(0.85);
+}
+
+.leaflet-container a {
+    color: var(--color-primary);
+}
+
+.leaflet-container .leaflet-control-attribution {
+    background: color-mix(in srgb, var(--color-card) 88%, transparent);
+    color: var(--color-ink);
+}
+
+.leaflet-touch .leaflet-bar,
+.leaflet-bar {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+}
+
+.leaflet-bar a,
+.leaflet-touch .leaflet-bar a {
+    width: 40px;
+    height: 40px;
+    border-color: var(--color-border);
+    background: var(--color-card);
+    color: var(--color-primary);
+    line-height: 38px;
+}
+
+.leaflet-bar a:hover,
+.leaflet-bar a:focus,
+.leaflet-bar a.leaflet-disabled {
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.leaflet-tooltip.map-tooltip {
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    background: var(--color-card);
+    box-shadow: var(--shadow-raised);
+    color: var(--color-ink);
+    font-size: 0.82rem;
+}
+
+.map-tooltip::before {
+    display: none;
+}
+
+.map-tooltip strong,
+.map-tooltip span {
+    display: block;
+}
+
+.map-tooltip strong {
+    color: var(--color-primary);
+    font-size: 0.92rem;
+}
+
+/* Status colours. Districts outside the app stay plain. */
+.status-clear {
+    --area-color: var(--status-clear);
+}
+
+.status-watch {
+    --area-color: var(--status-watch);
+}
+
+.status-flooded {
+    --area-color: var(--status-flooded);
+}
+
+.map-district {
+    fill: transparent;
+    fill-opacity: 1;
+    stroke: var(--color-muted);
+    stroke-opacity: 0.35;
+    stroke-width: 0.7;
+}
+
+.map-district.status-clear,
+.map-district.status-watch,
+.map-district.status-flooded {
+    fill: color-mix(in srgb, var(--area-color) 30%, transparent);
+    stroke: var(--area-color);
+    stroke-opacity: 0.9;
+    stroke-width: 1.4;
+}
+
+.map-district.status-clear {
+    fill: color-mix(in srgb, var(--area-color) 14%, transparent);
+}
+
+.map-district.status-flooded {
+    fill: color-mix(in srgb, var(--area-color) 44%, transparent);
+    stroke-width: 2.4;
+}
+
+/* Up close the fill gets lighter, so the roads stay readable. */
+.flood-map:not(.is-far) .map-district.status-flooded {
+    fill: color-mix(in srgb, var(--area-color) 24%, transparent);
+}
+
+.map-district.is-selected {
+    stroke: var(--color-ink);
+    stroke-opacity: 1;
+    stroke-width: 3;
+}
+
+.history-0 {
+    --history-share: 6%;
+}
+
+.history-1 {
+    --history-share: 22%;
+}
+
+.history-2 {
+    --history-share: 40%;
+}
+
+.history-3 {
+    --history-share: 60%;
+}
+
+.history-4 {
+    --history-share: 82%;
+}
+
+.flood-map.shows-history .map-district.map-district {
+    fill: color-mix(in srgb, #1565C0 var(--history-share), transparent);
+    stroke: #1565C0;
+    stroke-opacity: 0.6;
+    stroke-width: 0.8;
+}
+
+.map-place {
+    fill: var(--area-color);
+    fill-opacity: 1;
+    stroke: var(--color-card);
+    stroke-opacity: 1;
+    stroke-width: 2;
+}
+
+.map-road {
+    fill: none;
+    stroke: var(--status-clear);
+    stroke-opacity: 0.9;
+    stroke-width: 2.6;
+}
+
+.map-road.is-flooded {
+    stroke: var(--status-flooded);
+    stroke-dasharray: 7 6;
+    stroke-opacity: 1;
+    stroke-width: 4;
+}
+
+.map-road:hover,
+.map-road.is-selected {
+    stroke-opacity: 1;
+    stroke-width: 7;
+}
+
+.map-route {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-opacity: 1;
+    stroke-width: 8;
+}
+
+.map-route-edge {
+    stroke: var(--color-card);
+    stroke-width: 14;
+}
+
+.route-safe {
+    stroke: var(--status-clear);
+}
+
+/* Wider than the other route, so both show where they share a road. */
+.route-shortest {
+    stroke: var(--color-accent);
+    stroke-width: 11;
+}
+
+.route-fewest {
+    stroke-width: 4;
+}
+
+.route-fewest,
+.route-same {
+    stroke: var(--route-fewest);
+}
+
+.map-block,
+.map-camp,
+.map-stop {
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--color-card);
+    border-radius: 50%;
+    color: #FFFFFF;
+}
+
+.map-block {
+    background: var(--status-flooded);
+}
+
+.map-block .icon {
+    stroke-width: 3.4;
+}
+
+.map-camp {
+    border-radius: 9px;
+    box-shadow: 0 2px 6px rgba(8, 44, 69, 0.35);
+}
+
+.is-far .map-camp,
+.is-far .map-block {
+    width: 19px !important;
+    height: 19px !important;
+    margin: -9px 0 0 -9px !important;
+    border-width: 1px;
+    border-radius: 6px;
+}
+
+.is-far .map-camp .icon {
+    width: 12px;
+    height: 12px;
+}
+
+/* Seen from far away, camps would hide the flooded districts in the tree map. */
+.area-side .is-far .map-camp {
+    display: none;
+}
+
+.camp-room {
+    background: var(--status-clear);
+}
+
+.camp-filling {
+    background: var(--status-watch);
+    color: #1F2A33;
+}
+
+.camp-full {
+    background: var(--status-flooded);
+}
+
+:root[data-theme="night"] .map-camp,
+:root[data-theme="night"] .map-block,
+:root[data-theme="night"] .legend-mark {
+    color: #0B2635;
+}
+
+.map-stop {
+    border-radius: 50% 50% 50% 4px;
+    background: var(--color-deep);
+    transform-origin: center;
+}
+
+.map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 16px;
+    margin-top: 12px;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
+.map-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.map-legend small {
+    flex: 1 0 100%;
+}
+
+.legend-mark {
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
+    color: #FFFFFF;
+}
+
+.legend-mark .icon {
+    width: 11px;
+    height: 11px;
+}
+
+.legend-mark[class*="status-"] {
+    border: 2px solid var(--area-color);
+    background: color-mix(in srgb, var(--area-color) 40%, transparent);
+}
+
+.legend-mark[class*="history-"] {
+    border: 1px solid #1565C0;
+    background: color-mix(in srgb, #1565C0 var(--history-share), transparent);
+}
+
+.line-open,
+.line-flooded {
+    width: 24px;
+    height: 0;
+    border-top: 4px solid var(--status-clear);
+    border-radius: 0;
+}
+
+.line-flooded {
+    border-top: 4px dashed var(--status-flooded);
+}
+
+@media (max-width: 600px) {
+    .map-card {
+        padding: 10px;
+    }
+
+    .flood-map {
+        height: 330px;
+    }
+
+    .flood-map-tall {
+        height: 420px;
+    }
+}

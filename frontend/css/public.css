@@ -1,0 +1,495 @@
+.public-page main,
+.login-page main {
+    width: min(100%, 1240px);
+    padding: 28px 24px 70px;
+}
+
+.public-page .tide-footer {
+    padding-left: 24px;
+}
+
+.header-actions a.night-toggle {
+    text-decoration: none;
+}
+
+.urdu {
+    font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Segoe UI", sans-serif;
+    line-height: 1.9;
+}
+
+.emergency-call {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    margin-bottom: 14px;
+    padding: 16px 22px;
+    border-radius: var(--radius-medium);
+    background: #A32626;
+    color: #FFFFFF;
+    text-decoration: none;
+}
+
+.emergency-call > .icon {
+    width: 30px;
+    height: 30px;
+}
+
+.emergency-call strong {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 1.4rem;
+    line-height: 1.2;
+}
+
+.emergency-call small {
+    font-size: 0.88rem;
+}
+
+.emergency-call .urdu {
+    margin-left: auto;
+    font-size: 1.15rem;
+}
+
+.public-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.public-actions a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 84px;
+    padding: 12px 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-card);
+    text-decoration: none;
+}
+
+.public-actions a:hover {
+    border-color: var(--color-secondary);
+    background: var(--color-surface);
+}
+
+.public-actions .icon {
+    width: 28px;
+    height: 28px;
+    color: var(--color-secondary);
+}
+
+.public-actions strong,
+.public-actions .urdu {
+    display: block;
+}
+
+.public-actions strong {
+    font-size: 1.08rem;
+}
+
+.public-actions .urdu {
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    text-align: left;
+}
+
+.situation-counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 0 18px;
+}
+
+.situation-counts div {
+    padding: 12px 18px;
+    border-left: 5px solid var(--status-flooded);
+    border-radius: 0 var(--radius-small) var(--radius-small) 0;
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.situation-counts .is-safe {
+    border-color: var(--status-clear);
+    background: var(--success-bg);
+    color: var(--success-text);
+}
+
+.situation-counts dt {
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.situation-counts dd {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.help-layout {
+    display: grid;
+    grid-template-columns: minmax(270px, 0.55fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+}
+
+.help-panel form,
+.login-card form {
+    display: grid;
+    gap: 14px;
+}
+
+.help-panel .custom-select,
+.report-fields .custom-select {
+    width: 100%;
+}
+
+.help-result {
+    margin-top: 16px;
+    padding: 16px;
+    border: 2px solid var(--status-clear);
+    border-radius: var(--radius-medium);
+    background: var(--success-bg);
+}
+
+.help-result h3 {
+    margin-bottom: 4px;
+}
+
+.help-summary {
+    margin: 0;
+    font-weight: 700;
+}
+
+.situation-lists {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 24px;
+}
+
+.situation-lists h3 {
+    margin-bottom: 8px;
+}
+
+.situation-lists ul {
+    max-height: 330px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.situation-lists li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.situation-lists li strong,
+.situation-lists li span span {
+    display: block;
+}
+
+.situation-lists li span span {
+    color: var(--color-muted);
+    font-size: 0.84rem;
+}
+
+.situation-lists .is-danger > .icon {
+    color: var(--status-flooded);
+}
+
+.situation-lists .is-warning > .icon {
+    color: var(--status-watch);
+}
+
+.situation-lists .is-safe > .icon {
+    color: var(--status-clear);
+}
+
+.report-form {
+    display: grid;
+    gap: 20px;
+}
+
+.report-form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.report-form legend {
+    margin-bottom: 10px;
+    padding: 0;
+    font-weight: 700;
+}
+
+.choice-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.choice-row-severity {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.choice {
+    position: relative;
+    cursor: pointer;
+}
+
+/* The real radio covers its card, so keyboard and screen readers still use it. */
+.choice input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.choice > span {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 100%;
+    min-height: 62px;
+    padding: 10px 16px;
+    border: 2px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-foam);
+}
+
+.choice .icon {
+    width: 24px;
+    height: 24px;
+    color: var(--color-secondary);
+}
+
+.choice input:hover + span {
+    border-color: var(--color-secondary);
+}
+
+.choice input:checked + span {
+    border-color: var(--color-primary);
+    background: var(--color-surface);
+}
+
+.choice input:focus-visible + span {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 3px;
+}
+
+.choice-severity > span {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    gap: 2px 10px;
+}
+
+.choice-severity small {
+    grid-column: 1 / -1;
+    color: var(--color-muted);
+    line-height: 1.35;
+}
+
+.choice-severity b {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--choice-color);
+    color: var(--color-card);
+}
+
+.choice.severity-1,
+.choice.severity-2 {
+    --choice-color: var(--success-text);
+}
+
+.choice.severity-3 {
+    --choice-color: var(--warning-text);
+}
+
+.choice.severity-4,
+.choice.severity-5 {
+    --choice-color: var(--danger-text);
+}
+
+.choice-severity input:checked + span {
+    border-color: var(--choice-color);
+}
+
+.report-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 14px;
+}
+
+.report-wide {
+    grid-column: 1 / -1;
+}
+
+#share-location[aria-pressed="true"] {
+    border-color: var(--status-clear);
+    background: var(--success-bg);
+    color: var(--success-text);
+}
+
+.report-form .section-note {
+    margin: 0;
+}
+
+.report-send {
+    justify-self: start;
+    min-width: 220px;
+}
+
+.report-done {
+    display: flex;
+    gap: 16px;
+    padding: 20px;
+    border-radius: var(--radius-medium);
+    background: var(--success-bg);
+}
+
+.report-done > .icon {
+    width: 34px;
+    height: 34px;
+    color: var(--success-text);
+}
+
+#report-code {
+    font-family: var(--font-mono);
+    font-size: 1.3rem;
+    letter-spacing: 0.08em;
+}
+
+.track-form {
+    display: grid;
+    grid-template-columns: minmax(0, 320px) auto;
+    align-items: end;
+    justify-content: start;
+    gap: 12px;
+}
+
+#track-code {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+}
+
+.saved-codes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    font-family: var(--font-mono);
+}
+
+.track-result {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 14px 0 0;
+    padding: 14px 18px;
+    border-left: 5px solid var(--status-watch);
+    border-radius: 0 var(--radius-small) var(--radius-small) 0;
+    background: var(--warning-bg);
+}
+
+.track-verified,
+.track-help_sent {
+    border-color: var(--status-clear);
+    background: var(--success-bg);
+}
+
+.track-rejected {
+    border-color: var(--status-flooded);
+    background: var(--danger-bg);
+}
+
+.login-card {
+    max-width: 460px;
+    margin: 40px auto;
+}
+
+.login-card form {
+    margin-top: 22px;
+}
+
+@media (max-width: 1000px) {
+    .choice-row-severity {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 850px) {
+    .help-layout,
+    .situation-lists {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .public-page main,
+    .login-page main {
+        padding: 14px 12px 40px;
+    }
+
+    .public-page .tide-footer {
+        padding: 54px 15px 32px;
+    }
+
+    .public-actions,
+    .choice-row,
+    .report-fields,
+    .track-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .public-actions a {
+        min-height: 66px;
+    }
+
+    .emergency-call {
+        flex-wrap: nowrap;
+        padding: 14px 16px;
+    }
+
+    .emergency-call .urdu {
+        display: none;
+    }
+
+    .situation-counts {
+        gap: 7px;
+    }
+
+    .situation-counts div {
+        padding: 9px 10px;
+    }
+
+    .situation-counts dt {
+        font-size: 0.74rem;
+        line-height: 1.25;
+    }
+
+    .situation-counts dd {
+        font-size: 1.45rem;
+    }
+
+    .report-send {
+        justify-self: stretch;
+    }
+}

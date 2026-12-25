@@ -35,6 +35,14 @@ const areaLevelIcons = {
 const areaTreeItems = new Map();
 const areaTreeNodes = new Map();
 const areaReports = new Map();
+const areaMap = new FloodMap(document.getElementById("area-map"), {
+    legend: document.getElementById("area-map-legend"),
+    onArea: async function (node) {
+        await selectAreaNode(await expandAreaAncestors(node.area_id));
+    },
+});
+const pickPointButton = document.getElementById("pick-area-point");
+let newAreaPoint = null;
 let selectedAreaId = null;
 let areaTreeData = null;
 
@@ -53,6 +61,20 @@ function areaChildLevel(parentLevel) {
 }
 
 
+function areaStatusText(node) {
+    if (node.status === "CLEAR") {
+        return "Clear";
+    }
+    if (node.status === "WATCH") {
+        return "Watch";
+    }
+    if (node.children.length > 0) {
+        return node.flooded_count + " flooded";
+    }
+    return "Flooded";
+}
+
+
 function createAreaTreeItem(node, parentId, rootNode) {
     const item = document.createElement("div");
     const row = document.createElement("div");
@@ -60,13 +82,12 @@ function createAreaTreeItem(node, parentId, rootNode) {
     const select = document.createElement("button");
     const icon = makeIcon(areaLevelIcons[node.level] || "map-pin");
     const name = document.createElement("span");
-    const meter = document.createElement("span");
-    const meterFill = document.createElement("span");
+    const status = document.createElement("span");
     const hasChildren = node.children.length > 0;
     item.setAttribute("role", "treeitem");
     item.setAttribute("aria-selected", "false");
     item.tabIndex = rootNode ? 0 : -1;
-    item.className = "area-tree-item";
+    item.className = "area-tree-item status-" + node.status.toLowerCase();
     item.dataset.areaId = areaIdKey(node.area_id);
     item.dataset.level = node.level;
     row.className = "area-tree-row";
@@ -85,14 +106,11 @@ function createAreaTreeItem(node, parentId, rootNode) {
     icon.classList.add("area-tree-level-icon");
     name.className = "area-tree-name";
     name.textContent = node.name;
-    meter.className = "area-tree-meter";
-    meter.setAttribute("role", "img");
-    meter.setAttribute("aria-label", "Occupancy not loaded");
-    meterFill.setAttribute("aria-hidden", "true");
-    meter.appendChild(meterFill);
+    status.className = "area-tree-status";
+    status.textContent = areaStatusText(node);
     select.appendChild(icon);
     select.appendChild(name);
-    select.appendChild(meter);
+    select.appendChild(status);
     row.appendChild(toggle);
     row.appendChild(select);
     item.appendChild(row);
@@ -147,26 +165,6 @@ function getAreaGroup(item) {
 
 function isAreaExpanded(item) {
     return item.getAttribute("aria-expanded") === "true";
-}
-
-
-function setAreaTreeMeter(areaId, occupancyPercent) {
-    const item = areaTreeItems.get(areaIdKey(areaId));
-    if (!item) {
-        return;
-    }
-    const meter = item.querySelector(".area-tree-meter");
-    const percent = Math.max(0, Math.min(100, Number(occupancyPercent) || 0));
-    meter.style.setProperty("--area-fill", percent + "%");
-    meter.setAttribute("aria-label", percent + " percent occupancy");
-}
-
-
-function applyAreaReportToTree(report) {
-    setAreaTreeMeter(report.area_id, report.totals.occupancy_percent);
-    for (const child of report.children) {
-        setAreaTreeMeter(child.area_id, child.totals.occupancy_percent);
-    }
 }
 
 
@@ -239,7 +237,6 @@ async function loadAreaReport(areaId) {
                 throw new Error(report.error || "Could not load area report");
             }
             areaReports.set(key, report);
-            applyAreaReportToTree(report);
         }
         if (areaIdKey(selectedAreaId) === key) {
             renderAreaReport(report);
@@ -269,6 +266,11 @@ function renderAreaReport(report) {
     }
     areaReportLevel.textContent = report.level;
     areaReportTitle.textContent = report.name;
+    const node = areaTreeNodes.get(areaIdKey(report.area_id)).node;
+    const flood = document.getElementById("area-report-flood");
+    flood.className = "area-report-flood status-" + node.status.toLowerCase();
+    flood.textContent = floodStatusText[node.status] + ". "
+        + historyText(node.exposed_people, node.exposed_percent) + ".";
     const totals = report.totals;
     areaReportPercent.textContent = totals.occupancy_percent + "%";
     appendAreaMetric("area-report-camps", totals.camp_count);
@@ -352,7 +354,7 @@ function appendAreaEmptyCopy(container, text) {
 }
 
 
-async function selectAreaNode(item) {
+async function selectAreaNode(item, movesFocus = true) {
     if (!item) {
         return;
     }
@@ -364,7 +366,10 @@ async function selectAreaNode(item) {
         );
         treeItem.tabIndex = treeItem === item ? 0 : -1;
     }
-    item.focus();
+    if (movesFocus) {
+        item.focus({preventScroll: true});
+    }
+    areaMap.focusArea(selectedAreaId);
     await loadAreaReport(selectedAreaId);
 }
 
@@ -387,9 +392,7 @@ async function expandAreaAncestors(areaId) {
     let index = parentIds.length - 1;
     while (index >= 0) {
         const parentItem = areaTreeItems.get(areaIdKey(parentIds[index]));
-        if (toggleAreaNode(parentItem, true, false)) {
-            await loadAreaReport(parentIds[index]);
-        }
+        toggleAreaNode(parentItem, true, false);
         index -= 1;
     }
     return areaTreeItems.get(areaIdKey(areaId));
@@ -425,11 +428,7 @@ areaTreeElement.addEventListener("click", function (event) {
     }
     const toggle = event.target.closest(".area-tree-toggle");
     if (toggle && !toggle.disabled) {
-        const expand = !isAreaExpanded(item);
-        toggleAreaNode(item, expand, true);
-        if (expand) {
-            loadAreaReport(item.dataset.areaId);
-        }
+        toggleAreaNode(item, !isAreaExpanded(item), true);
         return;
     }
     selectAreaNode(item);
@@ -463,7 +462,6 @@ areaTreeElement.addEventListener("keydown", function (event) {
         const group = getAreaGroup(item);
         if (group && !isAreaExpanded(item)) {
             toggleAreaNode(item, true, true);
-            loadAreaReport(item.dataset.areaId);
         } else if (group) {
             target = group.querySelector('[role="treeitem"]');
         }
@@ -522,7 +520,7 @@ function setSelectOptions(selectElement, areas, includeNone, emptyLabel) {
     for (const area of areas) {
         const option = document.createElement("option");
         option.value = area.area_id;
-        option.textContent = area.path;
+        option.textContent = areaLabel(area);
         selectElement.appendChild(option);
     }
     selectElement.value = oldValue;
@@ -582,6 +580,8 @@ areaForm.addEventListener("submit", async function (event) {
         name: areaNameInput.value.trim(),
         level: areaLevelInput.value,
         parent_id: parentId,
+        lat: newAreaPoint ? newAreaPoint.lat : null,
+        lng: newAreaPoint ? newAreaPoint.lng : null,
     };
     try {
         const response = await fetch("/api/areas", {
@@ -596,6 +596,7 @@ areaForm.addEventListener("submit", async function (event) {
         }
         showMessage(areaMessage, "Area added successfully", false);
         areaNameInput.value = "";
+        setNewAreaPoint(null);
         await refreshAreaData();
         if (typeof refreshRoadData === "function") {
             await refreshRoadData();
@@ -616,6 +617,44 @@ areaForm.addEventListener("submit", async function (event) {
 });
 
 
+// The tree opens along every branch that leads to a flooded area.
+function affectedAreaIds(tree) {
+    const ids = [tree.area_id];
+    const waiting = [...tree.children];
+    while (waiting.length > 0) {
+        const node = waiting.pop();
+        if (node.status !== "CLEAR") {
+            ids.push(node.area_id);
+            waiting.push(...node.children);
+        }
+    }
+    return ids;
+}
+
+
+function setNewAreaPoint(point) {
+    newAreaPoint = point;
+    pickPointButton.setAttribute("aria-pressed", "false");
+    pickPointButton.querySelector("span").textContent = point
+        ? "Point: " + point.lat.toFixed(3) + ", " + point.lng.toFixed(3)
+        : "Pick its point on the map";
+}
+
+
+pickPointButton.addEventListener("click", function () {
+    if (pickPointButton.getAttribute("aria-pressed") === "true") {
+        areaMap.cancelPick();
+        setNewAreaPoint(null);
+        return;
+    }
+    pickPointButton.setAttribute("aria-pressed", "true");
+    pickPointButton.querySelector("span").textContent = "Click the area map";
+    areaMap.focusArea(areaParentSelect.value);
+    document.getElementById("area-map").scrollIntoView({block: "center"});
+    areaMap.pickPoint(setNewAreaPoint);
+});
+
+
 async function refreshAreaData() {
     const expandedIds = [];
     for (const item of areaTreeItems.values()) {
@@ -632,22 +671,27 @@ async function refreshAreaData() {
             throw new Error(tree.error || "Could not load area tree");
         }
         renderAreaTree(tree);
+        await areaMap.setTree(tree);
+        const campResponse = await fetch("/api/camps");
+        if (campResponse.ok) {
+            areaMap.setCamps(await campResponse.json());
+        }
         if (tree) {
             if (expandedIds.length === 0) {
-                expandedIds.push(areaIdKey(tree.area_id));
+                expandedIds.push(...affectedAreaIds(tree));
             }
             for (const areaId of expandedIds) {
                 const item = areaTreeItems.get(areaIdKey(areaId));
-                if (item && toggleAreaNode(item, true, false)) {
-                    await loadAreaReport(areaId);
+                if (item) {
+                    toggleAreaNode(item, true, false);
                 }
             }
             if (selectedId !== null && areaTreeItems.has(areaIdKey(selectedId))) {
                 const selected = await expandAreaAncestors(selectedId);
-                await selectAreaNode(selected);
+                await selectAreaNode(selected, false);
             } else {
                 const rootItem = areaTreeItems.get(areaIdKey(tree.area_id));
-                await selectAreaNode(rootItem);
+                await selectAreaNode(rootItem, false);
             }
         } else {
             selectedAreaId = null;
@@ -662,4 +706,9 @@ async function refreshAreaData() {
 }
 
 
+connectMapSwitch(
+    areaMap,
+    document.getElementById("area-map-now"),
+    document.getElementById("area-map-history")
+);
 refreshAreaData();

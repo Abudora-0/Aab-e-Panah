@@ -1,4 +1,3 @@
-const roadMap = document.getElementById("road-map");
 const roadList = document.getElementById("road-list");
 const roadDetail = document.getElementById("road-detail");
 const routeForm = document.getElementById("route-form");
@@ -8,279 +7,27 @@ const roadMessage = document.getElementById("road-message");
 const routeMessage = document.getElementById("route-result-message");
 const routeResults = document.getElementById("route-results");
 const cutoffAreas = document.getElementById("cutoff-areas");
-const roadSvgNamespace = "http://www.w3.org/2000/svg";
-const fixedDistrictCenters = {
-    Charsadda: {x: 210, y: 170},
-    Nowshera: {x: 385, y: 205},
-    Rajanpur: {x: 515, y: 390},
-    Jacobabad: {x: 725, y: 500},
-    Dadu: {x: 845, y: 605},
-};
-const provinceCenters = {
-    "Khyber Pakhtunkhwa": {x: 300, y: 170},
-    Punjab: {x: 535, y: 365},
-    Sindh: {x: 790, y: 545},
-};
+const roadFilter = document.getElementById("road-filter");
+const roadMap = new FloodMap(document.getElementById("road-map"), {
+    legend: document.getElementById("road-map-legend"),
+    showsRoads: true,
+    onArea: function (node) {
+        if (node.level === "DISTRICT") {
+            roadMap.focusArea(node.area_id);
+        } else {
+            selectNode(node);
+        }
+    },
+    onRoad: function (road) {
+        selectRoad(road.road_id, false);
+    },
+});
 let roadRows = [];
 let tehsilAreas = [];
 let routeAreas = [];
-let areaTree = null;
-let camps = [];
 let selectedRoadId = null;
 let routeMode = "place";
 let nextNodeSelection = "from";
-let nodePositions = new Map();
-let roadElements = new Map();
-let nameById = new Map();
-
-
-function roadSvgElement(tagName, attributes) {
-    const element = document.createElementNS(roadSvgNamespace, tagName);
-    for (const name in attributes) {
-        element.setAttribute(name, attributes[name]);
-    }
-    return element;
-}
-
-
-function areaTreeById(node, result, parent) {
-    node.parent = parent || null;
-    result.set(String(node.area_id), node);
-    for (const child of node.children) {
-        areaTreeById(child, result, node);
-    }
-}
-
-
-function appendSelectChoices(selectElement, areas, defaultIndex = 0) {
-    const oldValue = selectElement.value;
-    selectElement.textContent = "";
-    for (const area of areas) {
-        const option = document.createElement("option");
-        option.value = area.area_id;
-        option.textContent = area.path;
-        selectElement.appendChild(option);
-    }
-    if (oldValue) {
-        selectElement.value = oldValue;
-    }
-    const needsDefault = !oldValue || selectElement.selectedIndex < 0;
-    if (needsDefault && selectElement.options.length > 0) {
-        selectElement.selectedIndex = Math.min(
-            defaultIndex,
-            selectElement.options.length - 1
-        );
-    }
-    selectElement.dispatchEvent(new Event("change", {bubbles: true}));
-}
-
-
-function districtAndProvince(area) {
-    const parts = area.path.split(" / ");
-    return {
-        province: parts.length > 0 ? parts[0] : "",
-        district: parts.length > 1 ? parts[1] : "",
-    };
-}
-
-
-function makeDistrictPositions() {
-    const positions = new Map();
-    const districts = new Map();
-    for (const area of tehsilAreas) {
-        const location = districtAndProvince(area);
-        const districtKey = location.province + "|" + location.district;
-        if (!districts.has(districtKey)) {
-            districts.set(districtKey, {
-                name: location.district,
-                province: location.province,
-                tehsils: [],
-            });
-        }
-        districts.get(districtKey).tehsils.push(area);
-    }
-    let extraDistrictIndex = 0;
-    for (const district of districts.values()) {
-        const districtName = district.name;
-        let center = fixedDistrictCenters[districtName];
-        if (!center) {
-            const provinceCenter = provinceCenters[district.province]
-                || {x: 520, y: 340};
-            const angle = extraDistrictIndex * 1.7;
-            center = {
-                x: provinceCenter.x + Math.cos(angle) * 112,
-                y: provinceCenter.y + Math.sin(angle) * 86,
-            };
-            extraDistrictIndex += 1;
-        }
-        const count = district.tehsils.length;
-        for (let index = 0; index < count; index += 1) {
-            const angle = -Math.PI / 2 + index * Math.PI * 2 / count;
-            const radius = count === 1 ? 0 : 53;
-            positions.set(String(district.tehsils[index].area_id), {
-                x: center.x + Math.cos(angle) * radius,
-                y: center.y + Math.sin(angle) * radius,
-                province: district.province,
-            });
-        }
-    }
-    return {positions: positions, districts: districts};
-}
-
-
-function provinceClass(province) {
-    if (province === "Punjab") {
-        return "province-punjab";
-    }
-    if (province === "Sindh") {
-        return "province-sindh";
-    }
-    return "province-kp";
-}
-
-
-function tehsilForArea(areaId) {
-    const area = areaTree && areaTree.get(String(areaId));
-    if (!area) {
-        return null;
-    }
-    if (area.level === "TEHSIL") {
-        return area;
-    }
-    if (area.level === "UNION_COUNCIL") {
-        return area.parent;
-    }
-    return null;
-}
-
-
-function campSummaryByTehsil() {
-    const result = new Map();
-    for (const camp of camps) {
-        const tehsil = tehsilForArea(camp.area_id);
-        if (!tehsil) {
-            continue;
-        }
-        const key = String(tehsil.area_id);
-        if (!result.has(key)) {
-            result.set(key, {capacity: 0, occupancy: 0});
-        }
-        const summary = result.get(key);
-        summary.capacity += Number(camp.capacity);
-        summary.occupancy += Number(camp.current_occupancy);
-    }
-    return result;
-}
-
-
-function addDistrictLabels(svg, districts, positions) {
-    for (const district of districts.values()) {
-        const districtName = district.name;
-        const firstArea = district.tehsils[0];
-        const center = positions.get(String(firstArea.area_id));
-        if (!center) {
-            continue;
-        }
-        let xTotal = 0;
-        let lowestY = center.y;
-        for (const area of district.tehsils) {
-            const position = positions.get(String(area.area_id));
-            xTotal += position.x;
-            lowestY = Math.max(lowestY, position.y);
-        }
-        const label = roadSvgElement("text", {
-            x: xTotal / district.tehsils.length,
-            y: lowestY + 50,
-            class: "map-district-label",
-            "text-anchor": "middle",
-        });
-        label.textContent = districtName;
-        svg.appendChild(label);
-    }
-}
-
-
-function makeMapBackground(svg) {
-    const background = roadSvgElement("rect", {
-        x: 0,
-        y: 0,
-        width: 1000,
-        height: 700,
-        rx: 30,
-        class: "map-water",
-    });
-    svg.appendChild(background);
-    for (let index = 0; index < 8; index += 1) {
-        const wave = roadSvgElement("path", {
-            d: "M " + (-40 + index * 6) + " " + (100 + index * 78)
-                + " C 180 " + (40 + index * 78) + ", 350 "
-                + (160 + index * 78) + ", 560 " + (100 + index * 78)
-                + " S 850 " + (40 + index * 78) + ", 1040 "
-                + (120 + index * 78),
-            class: "map-wave",
-        });
-        svg.appendChild(wave);
-    }
-}
-
-
-function renderRoadLinks(svg) {
-    roadElements = new Map();
-    for (const road of roadRows) {
-        const from = nodePositions.get(String(road.area_a_id));
-        const to = nodePositions.get(String(road.area_b_id));
-        if (!from || !to) {
-            continue;
-        }
-        const group = roadSvgElement("g", {
-            class: "map-road " + (
-                road.status === "FLOODED" ? "is-flooded" : "is-open"
-            ),
-            tabindex: 0,
-            role: "button",
-            "aria-label": road.area_a_name + " to " + road.area_b_name
-                + ", " + road.distance_km + " km, " + road.status,
-        });
-        group.dataset.roadId = road.road_id;
-        const line = roadSvgElement("path", {
-            d: "M " + from.x + " " + from.y + " L " + to.x + " " + to.y,
-            class: "map-road-line",
-        });
-        const label = roadSvgElement("text", {
-            x: (from.x + to.x) / 2,
-            y: (from.y + to.y) / 2 - 7,
-            class: "map-road-km",
-            "text-anchor": "middle",
-        });
-        label.textContent = road.distance_km + " km";
-        group.appendChild(line);
-        group.appendChild(label);
-        if (road.status === "FLOODED") {
-            const wave = roadSvgElement("text", {
-                x: (from.x + to.x) / 2,
-                y: (from.y + to.y) / 2 + 5,
-                class: "map-flood-symbol",
-                "text-anchor": "middle",
-            });
-            wave.textContent = "~";
-            group.appendChild(wave);
-        }
-        const title = roadSvgElement("title", {});
-        title.textContent = road.distance_km + " km";
-        group.appendChild(title);
-        group.addEventListener("click", function () {
-            selectRoad(road.road_id);
-        });
-        group.addEventListener("keydown", function (event) {
-            if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                selectRoad(road.road_id);
-            }
-        });
-        svg.appendChild(group);
-        roadElements.set(String(road.road_id), group);
-    }
-}
 
 
 function selectNode(area) {
@@ -302,91 +49,6 @@ function selectNode(area) {
 }
 
 
-function renderRoadNodes(svg, positions) {
-    const campSummary = campSummaryByTehsil();
-    nameById = new Map();
-    for (const area of tehsilAreas) {
-        nameById.set(String(area.area_id), area.name);
-        const position = positions.get(String(area.area_id));
-        if (!position) {
-            continue;
-        }
-        const group = roadSvgElement("g", {
-            class: "map-node " + provinceClass(position.province),
-            tabindex: 0,
-            role: "button",
-            "aria-label": area.name + ", tehsil",
-        });
-        group.dataset.areaId = area.area_id;
-        const summary = campSummary.get(String(area.area_id));
-        const circle = roadSvgElement("circle", {
-            cx: position.x,
-            cy: position.y,
-            r: 12,
-            class: "map-node-circle",
-        });
-        group.appendChild(circle);
-        if (summary) {
-            let percent = 0;
-            if (summary.capacity > 0) {
-                percent = summary.occupancy / summary.capacity * 100;
-            }
-            const ring = roadSvgElement("circle", {
-                cx: position.x,
-                cy: position.y,
-                r: 16,
-                class: "map-camp-ring",
-                "stroke-dasharray": percent + " 100",
-                transform: "rotate(-90 " + position.x + " " + position.y + ")",
-            });
-            group.appendChild(ring);
-            const house = roadSvgElement("path", {
-                d: "M " + (position.x - 4) + " " + (position.y + 1)
-                    + " L " + position.x + " " + (position.y - 3)
-                    + " L " + (position.x + 4) + " " + (position.y + 1)
-                    + " V " + (position.y + 5) + " H "
-                    + (position.x - 4) + " Z",
-                class: "map-camp-house",
-            });
-            group.appendChild(house);
-        }
-        const label = roadSvgElement("text", {
-            x: position.x,
-            y: position.y + 30,
-            class: "map-node-label",
-            "text-anchor": "middle",
-        });
-        label.textContent = area.name;
-        group.appendChild(label);
-        group.addEventListener("click", function () {
-            selectNode(area);
-        });
-        group.addEventListener("keydown", function (event) {
-            if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                selectNode(area);
-            }
-        });
-        svg.appendChild(group);
-    }
-}
-
-
-function renderMap() {
-    roadMap.textContent = "";
-    const layout = makeDistrictPositions();
-    nodePositions = layout.positions;
-    makeMapBackground(roadMap);
-    addDistrictLabels(roadMap, layout.districts, nodePositions);
-    renderRoadLinks(roadMap);
-    renderRoadNodes(roadMap, nodePositions);
-    const tehsilLabel = tehsilAreas.length === 1 ? " tehsil, " : " tehsils, ";
-    const roadLabel = roadRows.length === 1 ? " road" : " roads";
-    document.getElementById("road-map-count").textContent =
-        tehsilAreas.length + tehsilLabel + roadRows.length + roadLabel;
-}
-
-
 function findRoad(roadId) {
     for (const road of roadRows) {
         if (String(road.road_id) === String(roadId)) {
@@ -397,15 +59,10 @@ function findRoad(roadId) {
 }
 
 
-function selectRoad(roadId) {
+function selectRoad(roadId, moveMap) {
     selectedRoadId = String(roadId);
     renderRoadDetail(findRoad(roadId));
-    for (const element of roadElements.values()) {
-        element.classList.toggle(
-            "is-selected",
-            element.dataset.roadId === selectedRoadId
-        );
-    }
+    roadMap.selectRoad(roadId, moveMap);
 }
 
 
@@ -417,7 +74,7 @@ function renderRoadDetail(road) {
         const copy = document.createElement("p");
         empty.className = "empty-state";
         title.textContent = "Select a road";
-        copy.textContent = "Choose a road line on the map to inspect its status.";
+        copy.textContent = "Choose a road on the map or in the list below.";
         empty.appendChild(title);
         empty.appendChild(copy);
         roadDetail.appendChild(empty);
@@ -435,7 +92,7 @@ function renderRoadDetail(road) {
     status.className = "road-status " + (
         road.status === "OPEN" ? "status-open" : "status-flooded"
     );
-    status.textContent = road.status;
+    status.textContent = road.status === "OPEN" ? "OPEN" : "BLOCKED";
     button.type = "button";
     button.className = road.status === "OPEN"
         ? "secondary-action road-detail-action"
@@ -449,19 +106,6 @@ function renderRoadDetail(road) {
     roadDetail.appendChild(distance);
     roadDetail.appendChild(status);
     roadDetail.appendChild(button);
-}
-
-
-function appendRoutePath(container, path) {
-    const pathRow = document.createElement("div");
-    pathRow.className = "route-path-chips";
-    for (let index = 0; index < path.length; index += 1) {
-        const chip = document.createElement("span");
-        chip.className = "route-path-chip";
-        chip.textContent = (index + 1) + " " + path[index].name;
-        pathRow.appendChild(chip);
-    }
-    container.appendChild(pathRow);
 }
 
 
@@ -490,48 +134,18 @@ function fillRouteCard(card, titleText, route, badgeText) {
 
 
 function drawRouteLines(fewest, shortest, sameRoute) {
-    const existing = roadMap.querySelectorAll(".map-route-line");
-    for (const line of existing) {
-        line.remove();
-    }
-    const reducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-    ).matches;
-    const pathSets = [];
+    const routes = [];
     if (sameRoute && fewest) {
-        pathSets.push({path: fewest.path, kind: "same"});
+        routes.push({path: fewest.path, kind: "same"});
     } else {
         if (shortest) {
-            pathSets.push({path: shortest.path, kind: "shortest"});
+            routes.push({path: shortest.path, kind: "shortest"});
         }
         if (fewest) {
-            pathSets.push({path: fewest.path, kind: "fewest"});
+            routes.push({path: fewest.path, kind: "fewest"});
         }
     }
-    for (const route of pathSets) {
-        let index = 1;
-        while (index < route.path.length) {
-            const from = nodePositions.get(String(route.path[index - 1].area_id));
-            const to = nodePositions.get(String(route.path[index].area_id));
-            if (from && to) {
-                const line = roadSvgElement("path", {
-                    d: "M " + from.x + " " + from.y + " L " + to.x + " " + to.y,
-                    class: "map-route-line route-" + route.kind,
-                    "stroke-dasharray": "1",
-                    "stroke-dashoffset": reducedMotion ? "0" : "1",
-                });
-                roadMap.appendChild(line);
-                if (!reducedMotion && window.gsap) {
-                    window.gsap.to(line, {
-                        strokeDashoffset: 0,
-                        duration: 0.7,
-                        ease: "power1.out",
-                    });
-                }
-            }
-            index += 1;
-        }
-    }
+    roadMap.setRoutes(routes);
 }
 
 
@@ -648,21 +262,35 @@ function renderRoadRows() {
         roadList.appendChild(empty);
         return;
     }
-    for (const road of roadRows) {
+    const searchText = roadFilter.value.trim().toLowerCase();
+    const shownRoads = roadRows.filter(function (road) {
+        return (road.area_a_name + " " + road.area_b_name).toLowerCase()
+            .includes(searchText);
+    });
+    // Blocked roads come first, because they need attention.
+    shownRoads.sort(function (first, second) {
+        return (second.status === "FLOODED") - (first.status === "FLOODED");
+    });
+    for (const road of shownRoads) {
         const row = document.createElement("article");
-        const place = document.createElement("div");
+        const place = document.createElement("button");
         const title = document.createElement("strong");
         const distance = document.createElement("span");
         const status = document.createElement("span");
         const button = document.createElement("button");
         row.className = "road-list-row";
+        place.type = "button";
         place.className = "road-list-place";
+        place.title = "Show on the map";
+        place.addEventListener("click", function () {
+            selectRoad(road.road_id, true);
+        });
         title.textContent = road.area_a_name + " to " + road.area_b_name;
         distance.textContent = road.distance_km + " km";
         status.className = "road-status " + (
             road.status === "OPEN" ? "status-open" : "status-flooded"
         );
-        status.textContent = road.status;
+        status.textContent = road.status === "OPEN" ? "OPEN" : "BLOCKED";
         button.type = "button";
         button.className = "road-toggle-button";
         button.textContent = road.status === "OPEN" ? "Block" : "Open";
@@ -741,11 +369,6 @@ async function refreshRoadData() {
         tehsilAreas = data[2];
         const councilAreas = data[3];
         routeAreas = tehsilAreas.concat(councilAreas);
-        areaTree = new Map();
-        if (data[4]) {
-            areaTreeById(data[4], areaTree, null);
-        }
-        camps = data[5];
         appendSelectChoices(routeFromSelect, routeAreas);
         appendSelectChoices(routeToSelect, routeAreas, 1);
         appendSelectChoices(
@@ -769,10 +392,15 @@ async function refreshRoadData() {
             document.getElementById("overview-flooded-roads"),
             floodedCount
         );
-        renderMap();
+        await roadMap.setTree(data[4]);
+        roadMap.setRoads(roadRows);
+        roadMap.setCamps(data[5]);
+        roadMap.setRoutes([]);
+        document.getElementById("road-map-count").textContent =
+            tehsilAreas.length + " tehsils, " + roadRows.length + " roads";
         const selectedRoad = findRoad(selectedRoadId);
         if (selectedRoad) {
-            renderRoadDetail(selectedRoad);
+            selectRoad(selectedRoadId, false);
         } else {
             renderRoadDetail(null);
         }
@@ -835,6 +463,8 @@ async function changeRoadStatus(road, button) {
     }
 }
 
+
+roadFilter.addEventListener("input", renderRoadRows);
 
 document.getElementById("route-mode-place").addEventListener(
     "click",

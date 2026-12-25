@@ -7,6 +7,10 @@ function selectLabel(selectElement) {
 }
 
 
+// Longer lists get a search box.
+const searchableLength = 12;
+
+
 function createCustomSelect(selectElement) {
     if (selectElement.dataset.customized === "true") {
         return;
@@ -22,6 +26,7 @@ function createCustomSelect(selectElement) {
     const label = document.createElement("span");
     const chevron = makeIcon("chevron-down");
     const listbox = document.createElement("div");
+    const search = document.createElement("input");
     const listboxId = selectElement.id + "-listbox";
     const parent = selectElement.parentNode;
     wrapper.className = "custom-select";
@@ -38,6 +43,11 @@ function createCustomSelect(selectElement) {
     listbox.setAttribute("role", "listbox");
     listbox.setAttribute("aria-label", selectLabel(selectElement));
     listbox.hidden = true;
+    search.className = "select-search";
+    search.type = "text";
+    search.placeholder = "Type to search";
+    search.autocomplete = "off";
+    search.setAttribute("aria-label", "Search " + selectLabel(selectElement));
     button.appendChild(label);
     button.appendChild(chevron);
     parent.insertBefore(wrapper, selectElement);
@@ -46,7 +56,16 @@ function createCustomSelect(selectElement) {
     wrapper.appendChild(listbox);
 
     function optionButtons() {
-        return listbox.querySelectorAll('[role="option"]:not([aria-disabled="true"])');
+        return listbox.querySelectorAll(
+            '[role="option"]:not([aria-disabled="true"]):not([hidden])'
+        );
+    }
+
+    function filterOptions() {
+        const searchText = search.value.trim().toLowerCase();
+        for (const option of listbox.querySelectorAll('[role="option"]')) {
+            option.hidden = !option.textContent.toLowerCase().includes(searchText);
+        }
     }
 
     function closeList() {
@@ -62,6 +81,16 @@ function createCustomSelect(selectElement) {
         listbox.hidden = false;
         button.setAttribute("aria-expanded", "true");
         wrapper.classList.add("is-open");
+        if (search.isConnected) {
+            search.value = "";
+            filterOptions();
+            const selected = listbox.querySelector('[aria-selected="true"]');
+            if (selected) {
+                listbox.scrollTop = selected.offsetTop - 60;
+            }
+            search.focus({preventScroll: true});
+            return;
+        }
         const options = optionButtons();
         let currentIndex = selectElement.selectedIndex;
         if (currentIndex < 0 || currentIndex >= options.length) {
@@ -85,6 +114,9 @@ function createCustomSelect(selectElement) {
             emptyOption.textContent = "No options available";
             listbox.appendChild(emptyOption);
             return;
+        }
+        if (selectElement.options.length > searchableLength) {
+            listbox.appendChild(search);
         }
 
         for (let index = 0; index < selectElement.options.length; index += 1) {
@@ -172,6 +204,24 @@ function createCustomSelect(selectElement) {
             }
         } else if (event.key.length === 1 && !event.ctrlKey && !event.altKey) {
             jumpToMatch(event.key);
+        }
+    });
+
+    search.addEventListener("input", filterOptions);
+    search.addEventListener("keydown", function (event) {
+        const options = optionButtons();
+        if (event.key === "Escape" || event.key === "ArrowDown") {
+            return;
+        }
+        // Other keys belong to the search box, not to the list.
+        event.stopPropagation();
+        if (event.key === "Enter") {
+            event.preventDefault();
+            if (options.length > 0) {
+                chooseOption(Number(options[0].dataset.index));
+            }
+        } else if (event.key === "Tab") {
+            closeList();
         }
     });
 
