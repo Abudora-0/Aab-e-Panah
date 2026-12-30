@@ -218,8 +218,27 @@ class ReportService:
     def resolve(self, report_id):
         report = self._find_report(report_id)
         self._change_status(report, "VERIFIED", "RESOLVED")
-        self._log(ActionNames.RESOLVE_REPORT, report_id, "Report closed")
-        return "Report closed"
+        try:
+            message = self._reopen_road(report)
+        except Exception:
+            self.store.change_status(report_id, "RESOLVED", "VERIFIED", None)
+            raise
+        self._log(ActionNames.RESOLVE_REPORT, report_id, message)
+        return message
+
+    # The road stays blocked while another confirmed report names it.
+    # time: O(n)
+    def _reopen_road(self, report):
+        if report.kind != "ROAD_BLOCKED" or report.road_id is None:
+            return "Report closed"
+        for other in self.store.load_open_reports():
+            if other.status == "VERIFIED" and other.road_id == report.road_id:
+                return "Report closed. Another report still blocks this road."
+        try:
+            self.road_service.open_road(report.road_id)
+        except (RoadConflictError, RoadNotFoundError):
+            return "Report closed"
+        return "Report closed and the road is open again"
 
     # An approved report changes the live picture.
     def _act_on(self, report):

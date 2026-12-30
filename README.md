@@ -92,7 +92,7 @@ People in a flood should not have to remember a password, so reporting needs no 
 3. A min heap puts the most severe and best supported report first.
 4. One connection can send 10 reports in 10 minutes, and repeats of the same report return the first code.
 
-A confirmed call for help joins the aid request queue, a confirmed road report blocks the road, and a confirmed flood turns the area red until an admin closes it. The app stores a keyed hash of the sender's address, never the address itself, and rounds a shared location to about one kilometre.
+A confirmed call for help joins the aid request queue, a confirmed road report blocks the road, and a confirmed flood turns the area red until an admin closes it. Closing the last report on a blocked road opens it again. The app stores a keyed hash of the sender's address, never the address itself, and rounds a shared location to about one kilometre.
 
 ## Where the data comes from
 

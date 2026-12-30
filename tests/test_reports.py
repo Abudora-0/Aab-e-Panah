@@ -204,6 +204,19 @@ def main():
         check("undo opens that road again",
               road_repository.find_road(road_id)[4] == "OPEN")
 
+        second_code = send(
+            public_client(), kind="ROAD_BLOCKED", road_id=road_id,
+            details="Bridge is under water",
+        ).json["tracking_code"]
+        admin.post("/api/reports/" + str(report_id_for(second_code)) + "/approve")
+        first_url = "/api/reports/" + str(report_id_for(road_code))
+        admin.post(first_url + "/resolve")
+        check("road stays blocked while another report names it",
+              road_repository.find_road(road_id)[4] == "FLOODED")
+        admin.post("/api/reports/" + str(report_id_for(second_code)) + "/resolve")
+        check("closing the last road report opens the road",
+              road_repository.find_road(road_id)[4] == "OPEN")
+
         help_code = send(
             public_client(),
             kind="NEED_HELP",

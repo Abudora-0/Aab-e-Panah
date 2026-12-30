@@ -117,7 +117,12 @@ function createConfirmedCard(report) {
     card.className = "confirmed-card";
     card.appendChild(reportHeading(report));
     addReportText(card, "p", "", report.road || report.place);
-    const closeText = report.kind === "AREA_FLOOD" ? "Water is gone" : "Close";
+    const closeTexts = {
+        AREA_FLOOD: "Water is gone",
+        ROAD_BLOCKED: "Road is open again",
+        NEED_HELP: "Close",
+    };
+    const closeText = closeTexts[report.kind];
     addReportButton(card, report, "resolve", closeText, "quiet-action");
     return card;
 }
