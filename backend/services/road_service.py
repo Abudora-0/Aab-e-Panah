@@ -198,7 +198,7 @@ class RoadService:
         }
 
     # time: O((V + E) log V)
-    def nearest_camp(self, from_area_id, people):
+    def nearest_camp(self, from_area_id, people, flooded_ids=()):
         self.ensure_loaded()
         start_id = self._resolve_tehsil(from_area_id)
         camps_by_node = {}
@@ -209,7 +209,8 @@ class RoadService:
                 camps_without_area = True
                 continue
             node_id = self._resolve_camp_node(camp.area_id)
-            if node_id is None:
+            if (node_id is None
+                    or self.area_service.is_under_water(camp.area_id, flooded_ids)):
                 continue
             if camp.free_space() >= people:
                 has_room = True
@@ -229,14 +230,16 @@ class RoadService:
         return result, camps_without_area, has_room
 
     # time: O(V + E + C)
-    def cut_off_areas(self):
+    def cut_off_areas(self, flooded_ids=()):
         self.ensure_loaded()
         source_ids = []
         for camp in self.camp_store.load_all_camps():
             if camp.area_id is None or camp.free_space() <= 0:
                 continue
             node_id = self._resolve_camp_node(camp.area_id)
-            if node_id is not None:
+            if (node_id is not None
+                    and not self.area_service.is_under_water(
+                        camp.area_id, flooded_ids)):
                 source_ids.append(node_id)
         cut_off_ids = set(cut_off_nodes(self.graph, source_ids))
         areas = []

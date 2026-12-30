@@ -95,7 +95,7 @@ function floodedPlaces(tree) {
 function showSituation(tree, roads, camps) {
     const flooded = floodedPlaces(tree);
     const blocked = roads.filter((road) => road.status === "FLOODED");
-    const open = camps.filter((camp) => camp.free_space > 0);
+    const open = camps.filter((camp) => camp.free_space > 0 && !camp.flooded);
     open.sort((first, second) => second.free_space - first.free_space);
     let freePlaces = 0;
     for (const camp of open) {

@@ -217,6 +217,30 @@ def main():
         check("closing the last road report opens the road",
               road_repository.find_road(road_id)[4] == "OPEN")
 
+        camp = None
+        for item in first_person.get("/api/camps").json:
+            if item["area_id"] is not None and item["free_space"] > 0:
+                camp = item
+                break
+        nearest_url = ("/api/routes/nearest-camp?people=1&from="
+                       + str(camp["area_id"]))
+        check("a camp in your own area is offered",
+              first_person.get(nearest_url).json["camp"]["id"] == camp["camp_id"])
+        flood_code = send(
+            public_client(), area_id=camp["area_id"], severity=5,
+            details="Camp ground is under water",
+        ).json["tracking_code"]
+        admin.post("/api/reports/" + str(report_id_for(flood_code)) + "/approve")
+        offered = first_person.get(nearest_url).json
+        check("a flooded camp is never offered",
+              not offered["found"] or offered["camp"]["id"] != camp["camp_id"])
+        check("a flooded camp is marked",
+              any(item["camp_id"] == camp["camp_id"] and item["flooded"]
+                  for item in first_person.get("/api/camps").json))
+        admin.post("/api/reports/" + str(report_id_for(flood_code)) + "/resolve")
+        check("the camp is offered again once the water is gone",
+              first_person.get(nearest_url).json["camp"]["id"] == camp["camp_id"])
+
         help_code = send(
             public_client(),
             kind="NEED_HELP",

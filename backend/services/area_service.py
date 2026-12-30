@@ -67,6 +67,19 @@ class AreaService:
 
         return make_branch(self.tree.root)
 
+    # A place is under water when it, or an area containing it, is flooded.
+    # time: O(h)
+    def is_under_water(self, area_id, flooded_ids):
+        if not flooded_ids:
+            return False
+        self.ensure_loaded()
+        node = self.tree.find(area_id)
+        while node is not None:
+            if node.area_id in flooded_ids:
+                return True
+            node = node.parent
+        return False
+
     # Every parent takes the worst status below it, so red leads down to the
     # flooded area. Backwards preorder finishes all children before a parent.
     # time: O(n)

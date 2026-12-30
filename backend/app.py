@@ -35,7 +35,11 @@ from backend.routes.report_routes import create_report_routes
 from backend.services.auth_service import AuthService
 from backend.services.report_service import ReportService
 from backend.services.request_service import RequestService
-from backend.services.area_service import AreaService, DuplicateAreaError
+from backend.services.area_service import (
+    FLOODED_SEVERITY,
+    AreaService,
+    DuplicateAreaError,
+)
 from backend.services.camp_service import CampService
 from backend.services.supply_service import SupplyService
 from backend.services.undo_manager import UndoManager
@@ -178,6 +182,14 @@ def camp_to_dict(camp):
         "free_space": camp.free_space(),
         "area_id": camp.area_id,
         "area_name": camp.area_name,
+    }
+
+
+def flooded_area_ids():
+    return {
+        area_id
+        for area_id, severity in report_repository.load_flooded_areas()
+        if severity >= FLOODED_SEVERITY
     }
 
 
@@ -449,8 +461,14 @@ def add_area():
 def get_camps():
     try:
         camps = camp_repository.load_all_camps()
+        flooded = flooded_area_ids()
         logger.info("Loaded %s camps", len(camps))
-        return jsonify([camp_to_dict(camp) for camp in camps])
+        result = []
+        for camp in camps:
+            data = camp_to_dict(camp)
+            data["flooded"] = area_service.is_under_water(camp.area_id, flooded)
+            result.append(data)
+        return jsonify(result)
     except mysql.connector.Error as error:
         logger.error("Could not load camps: %s", error)
         audit_logger.log_error(
@@ -696,6 +714,7 @@ def get_nearest_camp_route():
         result, camps_without_area, has_room = road_service.nearest_camp(
             from_id,
             people,
+            flooded_area_ids(),
         )
         log_route_search(str(from_id), "Nearest camp route search")
         if result is None:
@@ -736,7 +755,7 @@ def get_nearest_camp_route():
 @app.route("/api/roads/cut-off")
 def get_cut_off_areas():
     try:
-        areas = road_service.cut_off_areas()
+        areas = road_service.cut_off_areas(flooded_area_ids())
         return jsonify({"count": len(areas), "areas": areas})
     except mysql.connector.Error as error:
         logger.error("Could not load cut-off areas: %s", error)

@@ -367,6 +367,7 @@ class FloodMap {
                         ? camp.free_space.toLocaleString() + " free places"
                         : "Full",
                     campPercent(camp) + "% occupied",
+                    ...(camp.flooded ? ["Under water, do not go"] : []),
                 ]),
                 {className: "map-tooltip"}
             );
