@@ -29,7 +29,7 @@ from backend.logging_tools.action_names import ActionNames
 from backend.logging_tools.actor import current_actor
 from backend.logging_tools.app_logger import get_logger
 from backend.logging_tools.audit_logger import AuditLogger
-from backend.logging_tools.text_rules import has_control_characters
+from backend.logging_tools.text_rules import has_control_characters, has_letter
 from backend.models.aid_request import AidRequest
 from backend.routes.auth_routes import create_auth_routes, signed_in_admin
 from backend.routes.report_routes import create_report_routes
@@ -355,8 +355,8 @@ def add_area():
         audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
     name = name_value.strip()
-    if not name:
-        reason = "Name must contain 1 to 100 characters"
+    if not has_letter(name):
+        reason = "Name must contain 1 to 100 characters, with letters"
         audit_logger.log_error(current_actor(), ActionNames.ADD_AREA, "area", reason)
         return jsonify({"error": reason}), 400
     if len(name) > 100:
@@ -794,6 +794,11 @@ def add_camp():
             audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
             return jsonify({"error": reason}), 400
 
+    if not has_letter(name) or not has_letter(district):
+        reason = "Camp name and district must contain letters"
+        audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
+        return jsonify({"error": reason}), 400
+
     length_checks = [
         (name, CAMP_NAME_MAX, "Camp name", ActionNames.ADD_CAMP),
         (district, DISTRICT_MAX, "District", ActionNames.ADD_CAMP),
@@ -820,44 +825,47 @@ def add_camp():
         audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
         return jsonify({"error": reason}), 400
 
+    # A camp without an area is on no map and no route.
+    if area_value is None:
+        reason = "Choose the area the camp is in"
+        audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
+        return jsonify({"error": reason}), 400
+
     area_id = None
-    if area_value is not None:
-        if isinstance(area_value, bool):
+    if isinstance(area_value, bool):
+        area_is_valid = False
+    else:
+        try:
+            area_id = int(area_value)
+            area_is_valid = area_id == area_value
+        except (TypeError, ValueError, OverflowError):
             area_is_valid = False
-        else:
-            try:
-                area_id = int(area_value)
-                area_is_valid = area_id == area_value
-            except (TypeError, ValueError, OverflowError):
-                area_is_valid = False
-        if not area_is_valid:
-            reason = "Area id must be a whole number"
-            audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
-            return jsonify({"error": reason}), 400
+    if not area_is_valid:
+        reason = "Area id must be a whole number"
+        audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
+        return jsonify({"error": reason}), 400
 
     try:
-        area = None
-        if area_id is not None:
-            area_service.ensure_loaded()
-            area = area_service.tree.find(area_id)
-            if area is None:
-                audit_logger.log_error(
-                    current_actor(),
-                    ActionNames.ADD_CAMP,
-                    str(area_id),
-                    "Area not found",
-                )
-                return jsonify({"error": "Area not found"}), 404
-            if area.level not in ("TEHSIL", "UNION_COUNCIL"):
-                audit_logger.log_error(
-                    current_actor(),
-                    ActionNames.ADD_CAMP,
-                    str(area_id),
-                    "Area must be a TEHSIL or UNION_COUNCIL",
-                )
-                return jsonify(
-                    {"error": "Area must be a TEHSIL or UNION_COUNCIL"}
-                ), 400
+        area_service.ensure_loaded()
+        area = area_service.tree.find(area_id)
+        if area is None:
+            audit_logger.log_error(
+                current_actor(),
+                ActionNames.ADD_CAMP,
+                str(area_id),
+                "Area not found",
+            )
+            return jsonify({"error": "Area not found"}), 404
+        if area.level not in ("TEHSIL", "UNION_COUNCIL"):
+            audit_logger.log_error(
+                current_actor(),
+                ActionNames.ADD_CAMP,
+                str(area_id),
+                "Area must be a TEHSIL or UNION_COUNCIL",
+            )
+            return jsonify(
+                {"error": "Area must be a TEHSIL or UNION_COUNCIL"}
+            ), 400
         if camp_repository.camp_exists_by_name_and_district(name, district):
             reason = "A camp with this name and district already exists"
             audit_logger.log_error(current_actor(), ActionNames.ADD_CAMP, "camp", reason)
@@ -963,6 +971,11 @@ def add_request():
             reason = label + " cannot contain line breaks"
             audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
             return jsonify({"error": reason}), 400
+
+    if not has_letter(area_name) or not has_letter(needs):
+        reason = "Area name and needs must contain letters"
+        audit_logger.log_error(current_actor(), ActionNames.ADD_REQUEST, "request", reason)
+        return jsonify({"error": reason}), 400
 
     if len(area_name) > AREA_NAME_MAX:
         reason = "Area name must be 100 characters or less"
@@ -1204,6 +1217,10 @@ def add_supply(camp_id):
     item_name = text_value(data, "item_name")
     if not item_name:
         reason = "Item name is required"
+        audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
+        return jsonify({"error": reason}), 400
+    if not has_letter(item_name):
+        reason = "Item name must contain letters"
         audit_logger.log_error(current_actor(), ActionNames.ADD_SUPPLY, "supply", reason)
         return jsonify({"error": reason}), 400
     if has_control_characters(item_name):

@@ -184,9 +184,11 @@ campForm.addEventListener("submit", async function (event) {
         capacity: Number(formData.get("capacity")),
     };
     const areaId = formData.get("area_id");
-    if (areaId) {
-        camp.area_id = Number(areaId);
+    if (!areaId) {
+        showMessage(campMessage, "Choose the area the camp is in", true);
+        return;
     }
+    camp.area_id = Number(areaId);
     try {
         const response = await fetch("/api/camps", {
             method: "POST",

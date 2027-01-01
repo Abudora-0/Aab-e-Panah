@@ -530,6 +530,27 @@ function setSelectOptions(selectElement, areas, includeNone, emptyLabel) {
 }
 
 
+// Each camp area option remembers its district, to fill the field beside it.
+function markCampDistricts(selectElement, areas, allAreas) {
+    const districts = allAreas.filter((area) => area.level === "DISTRICT");
+    for (const option of selectElement.options) {
+        const area = areas.find((item) => String(item.area_id) === option.value);
+        const district = area && districts.find(
+            (item) => area.path.startsWith(item.path + " / ")
+        );
+        option.dataset.district = district ? district.name : "";
+    }
+}
+
+
+areaCampSelect.addEventListener("change", function () {
+    const option = areaCampSelect.selectedOptions[0];
+    if (option && option.dataset.district) {
+        document.getElementById("district").value = option.dataset.district;
+    }
+});
+
+
 async function refreshAreaSelects() {
     try {
         const tehsilResponse = await fetch("/api/areas?level=TEHSIL");
@@ -542,7 +563,8 @@ async function refreshAreaSelects() {
             throw new Error("Could not load area choices");
         }
         const linkableAreas = tehsils.concat(councils);
-        setSelectOptions(areaCampSelect, linkableAreas, true, "No area");
+        setSelectOptions(areaCampSelect, linkableAreas, true, "Choose an area");
+        markCampDistricts(areaCampSelect, linkableAreas, allAreas);
         setSelectOptions(requestAreaSelect, linkableAreas, true, "No area");
         const parents = [];
         for (const area of allAreas) {

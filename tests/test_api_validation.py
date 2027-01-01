@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 PROJECT_FOLDER = Path(__file__).resolve().parents[1]
@@ -26,6 +27,14 @@ app.add_url_rule(
     "test_api_server_error",
     raise_api_error,
 )
+
+
+# Stands in for the area tree, so the mocked camp tests need no database.
+def a_tehsil():
+    return patch(
+        "backend.app.area_service.tree.find",
+        return_value=SimpleNamespace(level="TEHSIL", name="Test Tehsil"),
+    )
 
 
 def check(label, condition):
@@ -156,10 +165,11 @@ def main():
         return_value=(1, "2026-01-01 00:00:00"),
     ), patch("backend.app.undo_manager.record_action"), patch(
         "backend.app.audit_logger.log_action"
-    ):
+    ), patch("backend.app.area_service.ensure_loaded"), a_tehsil():
         response = client.post(
             "/api/camps",
-            json={"name": "Capacity limit", "district": "D", "capacity": 100000},
+            json={"name": "Capacity limit", "district": "D",
+                  "capacity": 100000, "area_id": 5},
         )
         check("maximum capacity is accepted", response.status_code == 201)
         check("maximum capacity is returned", response.json["capacity"] == 100000)
@@ -168,10 +178,13 @@ def main():
         return_value=True,
     ) as camp_exists, patch(
         "backend.app.camp_repository.insert_camp"
-    ) as insert_camp:
+    ) as insert_camp, patch(
+        "backend.app.area_service.ensure_loaded"
+    ), a_tehsil():
         response = client.post(
             "/api/camps",
-            json={"name": "cAMP", "district": "d", "capacity": 1},
+            json={"name": "cAMP", "district": "d", "capacity": 1,
+                  "area_id": 5},
         )
         check("duplicate camp refused", response.status_code == 409)
         check(
@@ -184,6 +197,18 @@ def main():
             camp_exists.call_args.args == ("cAMP", "d"),
         )
         check("duplicate camp is not inserted", not insert_camp.called)
+    for label, body in (
+        ("camp without an area", {"name": "Camp", "district": "D"}),
+        ("camp name without letters", {"name": "999", "district": "D",
+                                       "area_id": 5}),
+    ):
+        response = client.post("/api/camps", json=dict(body, capacity=5))
+        check(label + " refused", response.status_code == 400)
+    response = client.post(
+        "/api/requests",
+        json=dict(request_base, needs="12345"),
+    )
+    check("needs without letters refused", response.status_code == 400)
     fake_connection = Mock()
     fake_cursor = Mock()
     fake_cursor.fetchone.return_value = None
