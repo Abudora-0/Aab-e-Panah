@@ -3759,3 +3759,33 @@ td:nth-child(n+3) {
 #shortage-all[hidden] {
     display: none;
 }
+
+.request-sources {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.request-sources article {
+    padding: 14px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-foam);
+}
+
+.request-sources h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+}
+
+.request-sources p {
+    margin: 0 0 6px;
+    font-size: 0.88rem;
+}
+
+.ticket-source {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.78rem;
+}

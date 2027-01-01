@@ -450,12 +450,23 @@
                 <div>
                     <p class="eyebrow">Dispatch channel</p>
                     <h2 id="requests-title">Aid request queue</h2>
-                    <p class="section-intro">Arrival order drives service. Severity ranking is shown separately.</p>
+                    <p class="section-intro">People waiting for help, first come first served. Serve next means a team has been sent to the request at the front.</p>
                 </div>
                 <button class="primary-action" id="serve-request" type="button">
                     <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#send"></use></svg>
                     <span>Serve next</span>
                 </button>
+            </div>
+            <div class="request-sources">
+                <article>
+                    <h3>1. From the public page</h3>
+                    <p>Somebody sends "People need help". It waits in Reports to check, and joins this queue when you confirm it.</p>
+                    <a id="help-waiting" href="#reports">No help reports are waiting for a check</a>
+                </article>
+                <article>
+                    <h3>2. Typed in by you</h3>
+                    <p>For a phone call or a visit to the office. Fill in the form below.</p>
+                </article>
             </div>
             <form id="request-form" class="request-entry">
                 <div class="field">

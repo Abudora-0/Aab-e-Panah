@@ -102,6 +102,12 @@ function showWaitingRequests(requests) {
             ticket.appendChild(mappedArea);
         }
         ticket.appendChild(needs);
+        const source = document.createElement("span");
+        source.className = "ticket-source";
+        source.textContent = aidRequest.from_public
+            ? "From a public report"
+            : "Added by an operator";
+        ticket.appendChild(source);
         addSeverityMeter(ticket, Number(aidRequest.severity));
         requestLane.appendChild(ticket);
     }

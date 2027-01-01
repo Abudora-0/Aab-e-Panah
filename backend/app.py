@@ -910,6 +910,18 @@ def add_camp():
     ), 201
 
 
+# Tells the screen which requests a member of the public sent.
+def add_request_sources(rows):
+    try:
+        from_reports = report_repository.load_request_ids()
+    except mysql.connector.Error as error:
+        logger.error("Could not load request sources: %s", error)
+        return rows
+    for row in rows:
+        row["from_public"] = row["request_id"] in from_reports
+    return rows
+
+
 @app.route("/api/requests")
 def get_requests():
     waiting = request_service.waiting_requests()
@@ -922,7 +934,7 @@ def get_requests():
 
     return jsonify(
         {
-            "requests": request_data,
+            "requests": add_request_sources(request_data),
             "waiting_count": request_service.waiting_count(),
         }
     )
@@ -1059,7 +1071,9 @@ def serve_next_request():
 def get_served_requests():
     try:
         served = request_repository.load_recent_served(10)
-        return jsonify([request_to_dict(aid_request) for aid_request in served])
+        return jsonify(add_request_sources(
+            [request_to_dict(aid_request) for aid_request in served]
+        ))
     except mysql.connector.Error as error:
         logger.error("Could not load served requests: %s", error)
         audit_logger.log_error(

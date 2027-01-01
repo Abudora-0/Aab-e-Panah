@@ -144,6 +144,12 @@ function showReports(reports) {
     document.getElementById("report-count").textContent = waiting + " waiting";
     navReportCount.textContent = waiting;
     navReportCount.hidden = waiting === 0;
+    const helpCalls = reports.pending.filter(
+        (report) => report.kind === "NEED_HELP"
+    ).length;
+    document.getElementById("help-waiting").textContent = helpCalls
+        ? "Help reports waiting for your check: " + helpCalls
+        : "No help reports are waiting for a check";
 
     reportList.textContent = "";
     for (let index = 0; index < waiting; index += 1) {

@@ -134,6 +134,15 @@ def load_flooded_areas():
         return cursor.fetchall()
 
 
+# Requests that came from a public report, not typed in by an operator.
+def load_request_ids():
+    with open_cursor() as cursor:
+        cursor.execute(
+            "SELECT request_id FROM flood_reports WHERE request_id IS NOT NULL"
+        )
+        return {row[0] for row in cursor.fetchall()}
+
+
 # The old status in the WHERE clause stops two admins handling one report.
 def change_status(report_id, old_status, new_status, reviewer):
     with open_cursor() as cursor:
