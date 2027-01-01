@@ -1,0 +1,16 @@
+name,unit,need,covers
+Drinking water,litres,Water,0.333
+Cooked meals,meals,Food,0.333
+Flour bags,10 kg bags,Food,25
+Rice bags,10 kg bags,Food,25
+Lentils,kg,Food,10
+Bread,pieces,Food,0.25
+Cooking oil,litres,,0
+Milk powder,packs,,0
+Baby food,packs,,0
+Medicine kits,kits,Medicine,10
+ORS sachets,sachets,,0
+Hygiene kits,kits,,0
+Blankets,pieces,,0
+Tents,tents,,0
+Mosquito nets,nets,,0

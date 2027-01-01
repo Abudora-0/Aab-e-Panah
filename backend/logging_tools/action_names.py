@@ -17,6 +17,7 @@ class ActionNames:
     RANK_REQUESTS = "RANK_REQUESTS"
     ADD_SUPPLY = "ADD_SUPPLY"
     ISSUE_SUPPLIES = "ISSUE_SUPPLIES"
+    DISCARD_SUPPLIES = "DISCARD_SUPPLIES"
     REGISTER_ARRIVAL = "REGISTER_ARRIVAL"
     REGISTER_DEPARTURE = "REGISTER_DEPARTURE"
     ADD_REPORT = "ADD_REPORT"
@@ -48,6 +49,7 @@ class ActionNames:
             ActionNames.RANK_REQUESTS,
             ActionNames.ADD_SUPPLY,
             ActionNames.ISSUE_SUPPLIES,
+            ActionNames.DISCARD_SUPPLIES,
             ActionNames.REGISTER_ARRIVAL,
             ActionNames.REGISTER_DEPARTURE,
             ActionNames.ADD_REPORT,

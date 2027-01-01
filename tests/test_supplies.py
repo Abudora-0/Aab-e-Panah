@@ -7,6 +7,7 @@ PROJECT_FOLDER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_FOLDER))
 
 from backend.database import camp_repository
+from backend.database.db_connection import open_cursor
 from backend.database import supply_repository
 from backend.logging_tools.action_names import ActionNames
 from backend.logging_tools.audit_logger import AuditLogger
@@ -103,6 +104,42 @@ def main():
         result = supply_service.issue_supplies(test_camp_id, "Unknown", 1)
         check("unknown item refused", not result["ok"])
         check("refused issues keep undo history", undo_manager.count() == 2)
+        undo_manager.clear()
+
+        old = supply_service.add_supply(test_camp_id, "Bread", 40, 3)
+        with open_cursor() as cursor:
+            cursor.execute(
+                "UPDATE supply_batches SET created_at = "
+                "created_at - INTERVAL 5 DAY WHERE batch_id = %s",
+                (old.batch_id,),
+            )
+        days = {
+            batch.batch_id: batch.expiry_days
+            for batch in supply_repository.load_supplies_for_camp(test_camp_id)
+        }
+        check("expiry counts down from the day it arrived",
+              days[old.batch_id] == -2)
+        check("expired stock is not issued",
+              not supply_service.issue_supplies(test_camp_id, "Bread", 1)["ok"])
+        check("expired stock can be removed",
+              supply_service.discard_expired(test_camp_id) == 1)
+        check("removed stock leaves no undo record", undo_manager.count() == 0)
+
+        camp_repository.change_occupancy(test_camp_id, 20)
+        supply_service.add_supply(test_camp_id, "Drinking water", 30, 30)
+        supply_service.add_supply(test_camp_id, "Flour bags", 10, 90)
+        short = next(
+            camp for camp in supply_service.shortages()
+            if camp["camp_id"] == test_camp_id
+        )
+        check("a camp with half a day of water and no medicine is short",
+              short["short"] == ["Water for 0.5 days", "No medicine"])
+        supply_service.add_supply(test_camp_id, "Drinking water", 300, 30)
+        supply_service.add_supply(test_camp_id, "Medicine kits", 2, 90)
+        check("a stocked camp leaves the list", test_camp_id not in [
+            camp["camp_id"] for camp in supply_service.shortages()
+        ])
+        camp_repository.change_occupancy(test_camp_id, -20)
         undo_manager.clear()
 
         extra = supply_service.add_supply(test_camp_id, "Tents", 2, 20)

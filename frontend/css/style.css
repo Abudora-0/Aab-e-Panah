@@ -3707,3 +3707,55 @@ td:nth-child(n+3) {
 .account-part h3 {
     margin: 0;
 }
+
+.shortage-panel {
+    margin-bottom: 20px;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-foam);
+}
+
+.shortage-panel h3 {
+    margin: 0;
+}
+
+.shortage-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.shortage-list button {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    height: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--status-flooded);
+    border-radius: var(--radius-small);
+    background: var(--color-card);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.shortage-list button span {
+    color: var(--color-muted);
+    font-size: 0.85rem;
+}
+
+.supply-node.is-expired {
+    border-color: var(--status-flooded);
+    color: var(--danger-text);
+}
+
+#supply-other-field[hidden],
+#discard-expired[hidden],
+#shortage-all[hidden] {
+    display: none;
+}

@@ -146,8 +146,21 @@ def load_demo_rows(cursor, area_ids):
         )
 
 
+# The items camps usually hand out, and how far one unit of each goes.
+def load_supply_items(cursor):
+    cursor.executemany(
+        "REPLACE INTO supply_items (name, unit, need, covers) "
+        "VALUES (%s, %s, %s, %s)",
+        [
+            (row["name"], row["unit"], row["need"], row["covers"])
+            for row in read_rows("supply_items.csv")
+        ],
+    )
+
+
 def load_all():
     with open_cursor() as cursor:
+        load_supply_items(cursor)
         area_ids = load_areas(cursor)
         load_roads(cursor, area_ids)
         load_demo_rows(cursor, area_ids)

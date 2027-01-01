@@ -90,7 +90,8 @@ CREATE TABLE flood_reports (
     FOREIGN KEY (request_id) REFERENCES aid_requests(request_id) ON DELETE SET NULL
 );
 
--- Setup keeps these two tables, so a data reset does not remove the admins.
+-- Setup keeps the tables below, so a data reset does not remove the admins.
+-- scripts/upgrade_db.py adds any that an older database is missing.
 CREATE TABLE IF NOT EXISTS admins (
     admin_id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
@@ -109,4 +110,11 @@ CREATE TABLE IF NOT EXISTS rate_events (
 CREATE TABLE IF NOT EXISTS admin_recovery (
     username VARCHAR(50) PRIMARY KEY,
     code_hash VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS supply_items (
+    name VARCHAR(100) PRIMARY KEY,
+    unit VARCHAR(20) NOT NULL,
+    need VARCHAR(20) NOT NULL DEFAULT '',
+    covers DOUBLE NOT NULL DEFAULT 0
 );

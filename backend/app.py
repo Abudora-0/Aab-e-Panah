@@ -18,6 +18,7 @@ from backend.database.db_connection import get_connection, test_connection
 from backend.database import camp_repository
 from backend.database import report_repository
 from backend.database import request_repository
+from backend.database import supply_repository
 from backend.services.road_service import (
     RoadConflictError,
     RoadNotFoundError,
@@ -1296,6 +1297,36 @@ def issue_supplies(camp_id):
     except mysql.connector.Error as error:
         logger.error("Could not issue supplies: %s", error)
         return jsonify({"error": "Could not issue supplies"}), 500
+
+
+@app.route("/api/supply-items")
+def get_supply_items():
+    try:
+        return jsonify(supply_repository.load_items())
+    except mysql.connector.Error as error:
+        logger.error("Could not load supply items: %s", error)
+        return jsonify({"error": "Could not load supply items"}), 500
+
+
+@app.route("/api/supplies/shortages")
+def get_supply_shortages():
+    try:
+        return jsonify(supply_service.shortages())
+    except mysql.connector.Error as error:
+        logger.error("Could not check supplies: %s", error)
+        return jsonify({"error": "Could not check supplies"}), 500
+
+
+@app.route("/api/camps/<int:camp_id>/supplies/discard-expired", methods=["POST"])
+def discard_expired_supplies(camp_id):
+    try:
+        removed = supply_service.discard_expired(camp_id)
+        if removed is None:
+            return jsonify({"error": "Camp not found"}), 404
+        return jsonify({"removed": removed})
+    except mysql.connector.Error as error:
+        logger.error("Could not remove expired supplies: %s", error)
+        return jsonify({"error": "Could not remove expired supplies"}), 500
 
 
 @app.route("/api/undo/history")

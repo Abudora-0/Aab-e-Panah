@@ -546,17 +546,24 @@
                 <div>
                     <p class="eyebrow">Relief stock</p>
                     <h2 id="supplies-title">Supply chain</h2>
-                    <p class="section-intro">Perishable batches are linked in soonest-expiry order.</p>
+                    <p class="section-intro">Each delivery is a batch. Issuing takes from the batch that expires soonest.</p>
                 </div>
                 <div class="field camp-picker">
                     <label class="select-label" for="supply-camp">Camp</label>
                     <select id="supply-camp"></select>
                 </div>
             </div>
-            <p id="supply-message" class="message" aria-live="polite"></p>
+            <div class="shortage-panel">
+                <h3>Camps running short <span id="shortage-count"></span></h3>
+                <p class="section-note">Checked automatically against the people in each camp: under 3 days of water or food, or medicine that does not cover everyone.</p>
+                <ul id="shortage-list" class="shortage-list"></ul>
+                <button class="quiet-action" id="shortage-all" type="button" hidden></button>
+            </div>
+            <p id="supply-message" class="message form-message" aria-live="polite"></p>
             <div class="supply-list-heading">
                 <span class="list-marker">HEAD</span>
                 <span>Soonest expiry first</span>
+                <button class="quiet-action" id="discard-expired" type="button" hidden>Remove expired stock</button>
             </div>
             <div id="supply-nodes" class="supply-chain" aria-live="polite"></div>
             <div class="view-toggle supply-toggle" role="group" aria-label="Supply details display">
@@ -566,7 +573,7 @@
             <div class="table-wrap supply-table-panel" id="supply-table-panel" hidden>
                 <table>
                     <caption class="visually-hidden">Supply batch details</caption>
-                    <thead><tr><th>Batch id</th><th>Item</th><th>Quantity</th><th>Expiry days</th></tr></thead>
+                    <thead><tr><th>Batch id</th><th>Item</th><th>Quantity</th><th>Days left</th></tr></thead>
                     <tbody id="supply-list"></tbody>
                 </table>
             </div>
@@ -574,8 +581,12 @@
                 <form id="add-supply-form" class="form-panel">
                     <h3><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#package-plus"></use></svg>Receive stock</h3>
                     <div class="field">
-                        <input id="supply-item" maxlength="100" placeholder=" " required>
-                        <label for="supply-item">Item</label>
+                        <label class="select-label" for="supply-item">Item</label>
+                        <select id="supply-item"></select>
+                    </div>
+                    <div class="field" id="supply-other-field" hidden>
+                        <input id="supply-other" maxlength="100" placeholder=" ">
+                        <label for="supply-other">Name of the item</label>
                     </div>
                     <div class="field">
                         <input id="supply-quantity" type="number" min="1" max="100000" placeholder=" " required>
@@ -583,15 +594,15 @@
                     </div>
                     <div class="field">
                         <input id="supply-expiry" type="number" min="0" max="3650" placeholder=" " required>
-                        <label for="supply-expiry">Expiry days</label>
+                        <label for="supply-expiry">Days until it expires</label>
                     </div>
                     <button class="primary-action" type="submit"><span>Add batch</span></button>
                 </form>
                 <form id="issue-supply-form" class="form-panel">
                     <h3><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#package-open"></use></svg>Issue stock</h3>
                     <div class="field">
-                        <input id="issue-item" maxlength="100" placeholder=" " required>
-                        <label for="issue-item">Item to issue</label>
+                        <label class="select-label" for="issue-item">Item to issue</label>
+                        <select id="issue-item"></select>
                     </div>
                     <div class="field">
                         <input id="issue-amount" type="number" min="1" max="100000" placeholder=" " required>

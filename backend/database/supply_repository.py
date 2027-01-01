@@ -1,11 +1,34 @@
 import mysql.connector
 
-from backend.database.db_connection import get_connection
+from backend.database.db_connection import get_connection, open_cursor
 from backend.logging_tools.app_logger import get_logger
 from backend.models.supply_batch import SupplyBatch
 
 
 logger = get_logger("supply_repository")
+
+# The stored number is counted from the day the batch arrived.
+DAYS_LEFT = "expiry_days - DATEDIFF(CURRENT_DATE, DATE(created_at))"
+
+
+def load_items():
+    with open_cursor() as cursor:
+        cursor.execute(
+            "SELECT name, unit, need, covers FROM supply_items ORDER BY name"
+        )
+        return [
+            {"name": row[0], "unit": row[1], "need": row[2], "covers": row[3]}
+            for row in cursor.fetchall()
+        ]
+
+
+def load_usable_stock():
+    with open_cursor() as cursor:
+        cursor.execute(
+            "SELECT camp_id, item_name, quantity FROM supply_batches "
+            "WHERE " + DAYS_LEFT + " >= 0"
+        )
+        return cursor.fetchall()
 
 
 def insert_supply(camp_id, item_name, quantity, expiry_days):
@@ -41,8 +64,8 @@ def load_supplies_for_camp(camp_id):
         connection = get_connection()
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT batch_id, item_name, quantity, expiry_days "
-            "FROM supply_batches WHERE camp_id = %s ORDER BY batch_id ASC",
+            "SELECT batch_id, item_name, quantity, " + DAYS_LEFT +
+            " FROM supply_batches WHERE camp_id = %s ORDER BY batch_id ASC",
             (camp_id,),
         )
         batches = []
