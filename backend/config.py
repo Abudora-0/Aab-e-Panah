@@ -19,9 +19,22 @@ DB_SSL_CA = os.getenv("DB_SSL_CA", "")
 
 ON_VERCEL = bool(os.getenv("VERCEL"))
 
-# This key signs the admin cookie. Without one, a restart signs everybody out.
+# This key signs the admin cookie. A computer without one keeps its own in a
+# file, so "keep me signed in" survives a restart.
+def local_secret_key():
+    path = PROJECT_FOLDER / ".secret_key"
+    try:
+        if not path.exists():
+            path.write_text(secrets.token_hex(32), encoding="utf-8")
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return secrets.token_hex(32)
+
+
 SECRET_KEY_IS_SET = bool(os.getenv("SECRET_KEY"))
-SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+SECRET_KEY = os.getenv("SECRET_KEY") or (
+    secrets.token_hex(32) if ON_VERCEL else local_secret_key()
+)
 
 # Vercel functions can only write inside /tmp.
 if ON_VERCEL:

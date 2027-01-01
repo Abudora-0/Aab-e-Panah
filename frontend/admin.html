@@ -47,6 +47,10 @@
                     <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#moon"></use></svg>
                     <span>Night view</span>
                 </button>
+                <button class="night-toggle" id="open-account" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#key-round"></use></svg>
+                    <span>Account</span>
+                </button>
                 <button class="night-toggle" id="sign-out" type="button">
                     <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#log-out"></use></svg>
                     <span>Sign out <b id="admin-name"></b></span>
@@ -737,6 +741,40 @@
     </footer>
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
 
+    <dialog class="camp-dialog" id="account-dialog" aria-labelledby="account-title">
+        <div class="camp-form">
+            <div class="section-heading">
+                <div><h2 id="account-title">Your account</h2></div>
+                <button type="button" class="icon-button" id="close-account" aria-label="Close account">
+                    <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#x"></use></svg>
+                </button>
+            </div>
+            <form id="password-form" class="account-part">
+                <h3>Change password</h3>
+                <div class="field">
+                    <input id="current-password" type="password" maxlength="200" placeholder=" " autocomplete="current-password" required>
+                    <label for="current-password">Current password</label>
+                </div>
+                <div class="field">
+                    <input id="next-password" type="password" minlength="10" maxlength="200" placeholder=" " autocomplete="new-password" required>
+                    <label for="next-password">New password, at least 10 characters</label>
+                </div>
+                <button class="primary-action" type="submit"><span>Change password</span></button>
+            </form>
+            <form id="recovery-form" class="account-part">
+                <h3>Recovery code</h3>
+                <p class="section-note">It resets a forgotten password. Making a new one cancels the old one.</p>
+                <div class="field">
+                    <input id="recovery-password" type="password" maxlength="200" placeholder=" " autocomplete="current-password" required>
+                    <label for="recovery-password">Current password</label>
+                </div>
+                <button class="secondary-action" type="submit"><span>Get a new code</span></button>
+            </form>
+            <p id="account-message" class="message form-message" aria-live="polite"></p>
+            <p id="account-code" class="recovery-code" role="status" hidden></p>
+        </div>
+    </dialog>
+
     <dialog class="camp-dialog" id="camp-dialog" aria-labelledby="camp-dialog-title">
         <form id="camp-form" class="camp-form">
             <div class="section-heading">
@@ -785,6 +823,7 @@
     <script src="/static/js/camps.js"></script>
     <script src="/static/js/aid_requests.js"></script>
     <script src="/static/js/supplies.js"></script>
+    <script src="/static/js/account.js"></script>
     <script src="/static/js/undo.js"></script>
     <script src="/static/js/evacuees.js"></script>
     <script src="/static/js/audit.js"></script>

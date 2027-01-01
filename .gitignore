@@ -4,6 +4,7 @@ venv/
 .env
 .env.*
 !.env.example
+.secret_key
 logs/*.log
 
 # Vercel

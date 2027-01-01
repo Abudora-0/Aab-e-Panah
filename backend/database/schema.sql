@@ -105,3 +105,8 @@ CREATE TABLE IF NOT EXISTS rate_events (
     event_time BIGINT NOT NULL,
     KEY events_by_source (kind, source_hash, event_time)
 );
+
+CREATE TABLE IF NOT EXISTS admin_recovery (
+    username VARCHAR(50) PRIMARY KEY,
+    code_hash VARCHAR(255) NOT NULL
+);

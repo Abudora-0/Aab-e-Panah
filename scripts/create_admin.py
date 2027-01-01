@@ -18,8 +18,10 @@ def main():
     if password != getpass.getpass("Repeat the password: "):
         print("The passwords do not match. Nothing was saved.")
         return 1
+    service = AuthService()
     try:
-        AuthService().save_admin(username, password)
+        service.save_admin(username, password)
+        code = service.new_recovery_code(username.strip())
     except ValueError as error:
         print(error)
         return 1
@@ -27,6 +29,8 @@ def main():
         print("Could not save the admin:", error)
         return 1
     print("Admin saved. Sign in at /login")
+    print("Recovery code, for a forgotten password:", code)
+    print("Write it down now. It is not shown again.")
     return 0
 
 

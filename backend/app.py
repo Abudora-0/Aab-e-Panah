@@ -30,7 +30,7 @@ from backend.logging_tools.app_logger import get_logger
 from backend.logging_tools.audit_logger import AuditLogger
 from backend.logging_tools.text_rules import has_control_characters
 from backend.models.aid_request import AidRequest
-from backend.routes.auth_routes import create_auth_routes
+from backend.routes.auth_routes import create_auth_routes, signed_in_admin
 from backend.routes.report_routes import create_report_routes
 from backend.services.auth_service import AuthService
 from backend.services.report_service import ReportService
@@ -75,6 +75,7 @@ PUBLIC_ENDPOINTS = {
     "auth.get_session",
     "auth.sign_in",
     "auth.sign_out",
+    "auth.reset_password",
     "reports.submit_report",
     "reports.track_report",
 }
@@ -91,7 +92,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
     SESSION_COOKIE_SECURE=ON_VERCEL,
-    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     MAX_CONTENT_LENGTH=64 * 1024,
 )
 logger = get_logger("app")
@@ -117,15 +118,21 @@ report_service = ReportService(
     request_service,
     audit_logger,
 )
-app.register_blueprint(create_auth_routes(AuthService(), audit_logger))
+auth_service = AuthService()
+app.register_blueprint(create_auth_routes(auth_service, audit_logger))
 app.register_blueprint(create_report_routes(report_service))
 
 
 @app.before_request
 def require_admin():
-    if (request.endpoint is None or request.endpoint in PUBLIC_ENDPOINTS
-            or "username" in session):
+    if request.endpoint is None or request.endpoint in PUBLIC_ENDPOINTS:
         return None
+    try:
+        if signed_in_admin(auth_service) is not None:
+            return None
+    except mysql.connector.Error as error:
+        logger.error("Could not check the sign in: %s", error)
+        return jsonify({"error": "Could not reach the database"}), 500
     if request.path.startswith("/api/"):
         return jsonify({"error": "Sign in as an admin first"}), 401
     return redirect("/login")

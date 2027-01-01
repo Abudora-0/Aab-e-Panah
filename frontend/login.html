@@ -59,9 +59,36 @@
                     <input id="password" type="password" maxlength="200" placeholder=" " autocomplete="current-password" required>
                     <label for="password">Password</label>
                 </div>
+                <label class="check-row">
+                    <input id="remember" type="checkbox">
+                    <span>Keep me signed in on this computer for 30 days</span>
+                </label>
                 <button class="primary-action" type="submit"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#log-in"></use></svg><span>Sign in</span></button>
+                <button class="text-action" id="show-reset" type="button">Forgot password?</button>
             </form>
-            <p id="login-message" class="message" aria-live="polite"></p>
+            <form id="reset-form" hidden>
+                <p class="section-note">Enter the recovery code you saved. No code? Ask whoever runs the server to set a new password with <code>scripts/create_admin.py</code>.</p>
+                <div class="field">
+                    <input id="reset-username" type="text" maxlength="50" placeholder=" " autocomplete="username" required>
+                    <label for="reset-username">Username</label>
+                </div>
+                <div class="field">
+                    <input id="reset-code" type="text" maxlength="19" placeholder=" " autocomplete="off" required>
+                    <label for="reset-code">Recovery code</label>
+                </div>
+                <div class="field">
+                    <input id="reset-password" type="password" minlength="10" maxlength="200" placeholder=" " autocomplete="new-password" required>
+                    <label for="reset-password">New password, at least 10 characters</label>
+                </div>
+                <div class="field">
+                    <input id="reset-repeat" type="password" minlength="10" maxlength="200" placeholder=" " autocomplete="new-password" required>
+                    <label for="reset-repeat">Repeat the new password</label>
+                </div>
+                <button class="primary-action" type="submit"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#key-round"></use></svg><span>Set new password</span></button>
+                <button class="text-action" id="hide-reset" type="button">Back to sign in</button>
+            </form>
+            <p id="login-message" class="message form-message" aria-live="polite"></p>
+            <p id="new-code" class="recovery-code" role="status" hidden></p>
         </section>
     </main>
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>

@@ -117,6 +117,57 @@ def check_sign_in():
         check("sign out ends access",
               client.get("/api/requests").status_code == 401)
 
+        client.post("/api/session", json=body)
+        check("a short sign in cookie ends with the browser",
+              "Expires=" not in client.post("/api/session", json=body)
+              .headers["Set-Cookie"])
+        kept = client.post("/api/session", json=dict(body, remember=True))
+        check("keep me signed in sets a lasting cookie",
+              "Expires=" in kept.headers["Set-Cookie"])
+
+        other = app.test_client()
+        other.post("/api/session", json=body)
+        fresh = secrets.token_urlsafe(16)
+        check("changing needs the current password",
+              client.post("/api/account/password", json={
+                  "current": "wrong password", "password": fresh,
+              }).status_code == 403)
+        check("password can be changed",
+              client.post("/api/account/password", json={
+                  "current": password, "password": fresh,
+              }).status_code == 200)
+        check("this device stays signed in",
+              client.get("/api/requests").status_code == 200)
+        check("other devices are signed out",
+              other.get("/api/requests").status_code == 401)
+
+        made = client.post("/api/account/recovery-code",
+                           json={"current": fresh}).json
+        code = made["recovery_code"]
+        password = secrets.token_urlsafe(16)
+        reset = {"username": username, "code": "AAAA-AAAA-AAAA-AAAA",
+                 "password": password}
+        visitor = app.test_client()
+        visitor.environ_base["REMOTE_ADDR"] = address + "-reset"
+        check("wrong recovery code is refused",
+              visitor.post("/api/password/reset", json=reset).status_code == 401)
+        check("short new password is refused",
+              visitor.post("/api/password/reset", json=dict(
+                  reset, code=code, password="short")).status_code == 400)
+        done = visitor.post("/api/password/reset",
+                            json=dict(reset, code=code.lower()))
+        check("the recovery code resets the password",
+              done.status_code == 200 and done.json["recovery_code"] != code)
+        check("a used code stops working",
+              visitor.post("/api/password/reset", json=dict(
+                  reset, code=code)).status_code == 401)
+        check("the old cookie ends after a reset",
+              client.get("/api/requests").status_code == 401)
+        body = {"username": username, "password": password}
+        check("the new password signs in",
+              client.post("/api/session", json=body).status_code == 200)
+        client.delete("/api/session")
+
         check("empty sign in returns 400",
               client.post("/api/session", json={}).status_code == 400)
         wrong = dict(body, password="wrong password")

@@ -25,6 +25,9 @@ class ActionNames:
     RESOLVE_REPORT = "RESOLVE_REPORT"
     SIGN_IN = "SIGN_IN"
     SIGN_OUT = "SIGN_OUT"
+    CHANGE_PASSWORD = "CHANGE_PASSWORD"
+    RESET_PASSWORD = "RESET_PASSWORD"
+    NEW_RECOVERY_CODE = "NEW_RECOVERY_CODE"
     SYSTEM_ERROR = "SYSTEM_ERROR"
 
     @staticmethod
@@ -53,5 +56,8 @@ class ActionNames:
             ActionNames.RESOLVE_REPORT,
             ActionNames.SIGN_IN,
             ActionNames.SIGN_OUT,
+            ActionNames.CHANGE_PASSWORD,
+            ActionNames.RESET_PASSWORD,
+            ActionNames.NEW_RECOVERY_CODE,
             ActionNames.SYSTEM_ERROR,
         ]
