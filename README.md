@@ -61,7 +61,7 @@ On the public page:
 
 | Section | What people can do |
 | --- | --- |
-| Find a safe camp | Pick an area or share a location, and get the shortest route over open roads to a camp with room |
+| Find a safe camp | Pick an area or share a location, and get the shortest route over open roads from there to the nearest camp with room |
 | Flood map | See flooded areas in red, watched areas in amber and clear ones in green, plus blocked roads and camps |
 | Report flooding | Report a flooded area, a blocked road or people who need help |
 | Follow my report | Check what happened to a report with its code |
@@ -75,11 +75,14 @@ In the operations room:
 | Relief camps | Register camps, sort them by name, capacity or free space, and search by name or minimum free places |
 | Area tree | Follow the red branches from Pakistan down to the flooded tehsil, next to a map of the same areas |
 | Road network | Block and reopen roads, compare the fewest-roads route with the shortest one, and list cut off areas |
-| Aid request queue | Take aid calls in arrival order and view them ranked by severity without changing who is served next |
-| Supply chain | Receive stock batches per camp and issue them soonest-expiry first |
+| Aid request queue | Take aid calls in arrival order, see whether each came from the public page or was typed in, and view them ranked by severity without changing who is served next |
+| Supply chain | Receive stock batches per camp, issue them soonest-expiry first, never issue expired stock, and see which camps are running short |
 | Evacuee register | Record arrivals and departures, with camp capacity checks |
 | Undo stack | Undo the latest camp, supply, area or road change |
 | Black box recorder | Filter and read the audit log, with the name of the admin behind each action |
+| Account | Change the password or make a new recovery code |
+
+Signing in lasts until the browser closes, or 30 days with "Keep me signed in". A forgotten password is reset on the sign in page with the recovery code, and changing a password signs out every other device.
 
 There is also a night theme, and the layout works on phones.
 
@@ -107,6 +110,10 @@ A confirmed call for help joins the aid request queue, a confirmed road report b
 
 The files that start with `demo_` are made up: camps, supplies, aid requests, blocked roads and a few public reports. They exist so a fresh install has something to show. Admins replace them through the app.
 
+## How rations are tracked
+
+Nobody has to report that a camp has run out. The app compares the stock that is still in date with the number of people in each camp, and lists a camp when it has under 3 days of water or food, or medicine that does not cover everyone. A min heap puts the emptiest camp first. The planning figures are one litre of water or one meal for a third of a day per person, and they live with the item list in `backend/database/data/supply_items.csv`. They are assumptions for the demo, not a relief standard.
+
 ## Data structures and algorithms
 
 | Structure or algorithm | Where it is used | File |
@@ -116,7 +123,7 @@ The files that start with `demo_` are made up: camps, supplies, aid requests, bl
 | Singly linked list | Supply batches stay ordered by expiry date | `backend/structures/linked_list.py` |
 | General tree | Country, province, district and tehsil hierarchy. Flood status climbs from each child to its parent | `backend/structures/area_tree.py` |
 | Graph (adjacency list) | Two-way tehsil roads with distance and flood status | `backend/structures/road_graph.py` |
-| Min heap | Priority queue inside Dijkstra, and the order in which reports are checked | `backend/structures/min_heap.py` |
+| Min heap | Priority queue inside Dijkstra, the order in which reports are checked, and the order of camps running short | `backend/structures/min_heap.py` |
 | Merge sort and quick sort | Camp sorting (merge sort is stable, quick sort is not). Merge sort also ranks districts by flood exposure | `backend/algorithms/sorting.py` |
 | Counting sort | Ranking requests by severity 1 to 5 | `backend/algorithms/sorting.py` |
 | Binary search | Finding a camp by name or by free places | `backend/algorithms/searching.py` |
@@ -148,7 +155,7 @@ backend/
   app.py           the other routes and the access rules
 frontend/          index.html (public), login.html, admin.html, css/, js/, data/, assets/ and vendor/
 api/index.py       Vercel entry point
-scripts/           sorting benchmark, flood data builder and admin accounts
+scripts/           sorting benchmark, flood data builder, database upgrade and admin accounts
 tests/             test scripts
 ```
 
@@ -179,19 +186,19 @@ You need Python 3.12 or newer and a MySQL server.
    venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
    ```
 
-4. Load the tables and data. The script asks you to type `YES` because it clears every table except the admin accounts first.
+4. Load the tables and data. The script asks you to type `YES` because it clears every table except the admin accounts first. To update an older database without losing anything, run `scripts\upgrade_db.py` instead.
 
    ```powershell
    venv\Scripts\python.exe backend\database\setup_db.py
    ```
 
-5. Create an admin. The script asks for a username and a password.
+5. Create an admin. The script asks for a username and a password, then prints a recovery code. Write it down, it is shown only once.
 
    ```powershell
    venv\Scripts\python.exe scripts\create_admin.py
    ```
 
-6. Start the app and open the address Flask prints. The public page is `/`, and admins sign in at `/login`.
+6. Start the app and open http://localhost:5000. The public page is `/`, and admins sign in at `/login`. The map background needs an internet connection, everything else runs on your computer.
 
    ```powershell
    venv\Scripts\flask.exe --app backend.app run --debug
@@ -210,7 +217,7 @@ Get-ChildItem tests\test_*.py | ForEach-Object { venv\Scripts\python.exe $_.Full
 1. Import the repository into Vercel. It detects Flask and uses `api/index.py`.
 2. Create a free Serverless cluster on [TiDB Cloud](https://tidbcloud.com) and a database named `aab_e_panah`.
 3. Add these environment variables to the Vercel project: `DB_HOST`, `DB_PORT` (4000 for TiDB), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and `DB_SSL_CA=/etc/pki/tls/certs/ca-bundle.crt` so the connection is verified over TLS. Add a long random `SECRET_KEY` too, or nobody can sign in.
-4. Point a local `.env` at the cloud database, then run `setup_db.py` once to load the data and `create_admin.py` to make your admin account.
+4. Point a local `.env` at the cloud database, then run `setup_db.py` once to load the data and `create_admin.py` to make your admin account. After pulling a newer version, run `upgrade_db.py` against it.
 
 Vercel functions can only write to `/tmp`, so the app logs go there when it runs on Vercel. Two things work differently online than on your own machine. The audit log and the undo history live with one running instance, and Vercel starts a fresh one after a quiet spell. That empties both lists, but the database keeps every camp, request and supply batch.
 
