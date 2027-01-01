@@ -334,7 +334,7 @@
 .report-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
+    align-items: start;
     gap: 14px;
 }
 
@@ -459,6 +459,10 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
+    .report-location {
+        padding-top: 0;
+    }
+
     .public-actions a {
         min-height: 66px;
     }
@@ -492,4 +496,49 @@
     .report-send {
         justify-self: stretch;
     }
+}
+
+/* Lines the button up with the boxes beside it, which have a label above. */
+.report-location {
+    min-width: 0;
+    padding-top: 28px;
+}
+
+.report-location .quiet-action {
+    width: 100%;
+}
+
+.help-result > button {
+    margin-top: 12px;
+}
+
+/* Elsewhere a pop up is enough. On a slow signal the public page also keeps
+   the words next to the button, so nobody thinks nothing happened. */
+#help-location-message,
+#report-location-message,
+#help-message,
+#report-message,
+#track-message {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 8px 0 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+}
+
+#help-location-message:empty,
+#report-location-message:empty,
+#help-message:empty,
+#report-message:empty,
+#track-message:empty {
+    margin: 0;
+}
+
+.public-page .message.message-error {
+    color: var(--danger-text);
+    font-weight: 600;
 }

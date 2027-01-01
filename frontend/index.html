@@ -90,6 +90,7 @@
                             <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#locate-fixed"></use></svg>
                             <span>Use my location</span>
                         </button>
+                        <p id="help-location-message" class="message" aria-live="polite"></p>
                         <div class="field">
                             <label for="help-people">How many people?</label>
                             <input id="help-people" type="number" min="1" max="100000" value="1" required>
@@ -180,6 +181,13 @@
                         <label class="select-label" for="report-road">Which road?</label>
                         <select id="report-road"></select>
                     </div>
+                    <div class="report-location">
+                        <button id="share-location" class="quiet-action" type="button" aria-pressed="false">
+                            <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#locate-fixed"></use></svg>
+                            <span>Use my location</span>
+                        </button>
+                        <p id="report-location-message" class="message" aria-live="polite"></p>
+                    </div>
                     <div class="field">
                         <input id="report-place" type="text" maxlength="100" placeholder=" " autocomplete="off">
                         <label for="report-place">Street, village or landmark (optional)</label>
@@ -196,10 +204,6 @@
                         <input id="report-phone" type="tel" maxlength="20" placeholder=" " autocomplete="tel" pattern="\+?[0-9][0-9 \-]{8,17}[0-9]">
                         <label for="report-phone">Phone (optional)</label>
                     </div>
-                    <button id="share-location" class="quiet-action" type="button" aria-pressed="false">
-                        <svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/sprite.svg#locate-fixed"></use></svg>
-                        <span>Add my location</span>
-                    </button>
                 </div>
                 <p class="section-note">Your phone number and rough location help the operator trust the report. Only operators can see them.</p>
                 <button class="primary-action report-send" type="submit">

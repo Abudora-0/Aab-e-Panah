@@ -11,7 +11,7 @@ const publicMap = new FloodMap(document.getElementById("public-map"), {
     legend: document.getElementById("public-map-legend"),
     showsRoads: true,
     onArea: function (node) {
-        publicMap.focusArea(node.area_id);
+        publicMap.focusArea(node.area_id, true);
         if (node.level !== "DISTRICT") {
             helpFrom.value = String(node.area_id);
             helpFrom.dispatchEvent(new Event("change", {bubbles: true}));
@@ -30,6 +30,9 @@ const savedCodesKey = "aab-report-codes";
 const refreshTime = 60000;
 let places = [];
 let sharedLocation = null;
+let helpLocation = null;
+// A tehsil is a few tens of kilometres across. Farther than this is elsewhere.
+const coveredKm = 50;
 
 
 async function getJson(url, options) {
@@ -190,18 +193,32 @@ function fillRoadChoices(roads) {
 }
 
 
+const locationProblems = {
+    1: "Location is blocked. Allow it from the address bar, or choose from the list.",
+    2: "Your device could not find where it is. Turn on location, or choose from the list.",
+    3: "Finding your location took too long. Try again, or choose from the list.",
+};
+
+
 function askLocation() {
     return new Promise(function (resolve, reject) {
         if (!navigator.geolocation) {
-            reject(new Error("This phone cannot share its location."));
+            reject(new Error("This device cannot share its location."));
             return;
         }
         navigator.geolocation.getCurrentPosition(
             (position) => resolve(position.coords),
-            () => reject(new Error("Location was not shared. Choose your area instead.")),
-            {timeout: 12000, maximumAge: 60000}
+            (error) => reject(new Error(locationProblems[error.code])),
+            {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000}
         );
     });
+}
+
+
+// Progress is not a result, so it gets no pop up.
+function showProgress(element, text) {
+    element.textContent = text;
+    element.className = "message";
 }
 
 
@@ -223,18 +240,45 @@ function nearestPlace(coords) {
 }
 
 
+function chooseArea(selectElement, areaId) {
+    selectElement.value = String(areaId);
+    selectElement.dispatchEvent(new Event("change", {bubbles: true}));
+}
+
+
+function farText(nearest) {
+    return "We do not cover your area yet. The nearest one is "
+        + nearest.node.name + ", " + Math.round(nearest.distance) + " km away.";
+}
+
+
 document.getElementById("use-location").addEventListener("click", async function () {
+    const message = document.getElementById("help-location-message");
+    showProgress(message, "Finding your location...");
     try {
-        const nearest = nearestPlace(await askLocation());
-        if (!nearest || nearest.distance > 100) {
-            throw new Error("You are far from every area we watch.");
+        const coords = await askLocation();
+        const nearest = nearestPlace(coords);
+        if (!nearest || nearest.distance > coveredKm) {
+            throw new Error(
+                (nearest ? farText(nearest) : "The map is still loading.")
+                + " Choose an area from the list."
+            );
         }
-        helpFrom.value = String(nearest.node.area_id);
-        helpFrom.dispatchEvent(new Event("change", {bubbles: true}));
-        showMessage(helpMessage, "Nearest area: " + nearest.node.name, false);
+        chooseArea(helpFrom, nearest.node.area_id);
+        helpLocation = {
+            areaId: String(nearest.node.area_id),
+            point: [coords.latitude, coords.longitude],
+        };
+        showMessage(message, "Your area: " + nearest.node.name, false);
     } catch (error) {
-        showMessage(helpMessage, error.message, true);
+        showMessage(message, error.message, true);
     }
+});
+
+
+helpFrom.addEventListener("change", function () {
+    helpResult.hidden = true;
+    publicMap.clearSafeRoute();
 });
 
 
@@ -245,6 +289,7 @@ document.getElementById("help-form").addEventListener("submit", async function (
         showMessage(helpMessage, "Choose your area first.", true);
         return;
     }
+    showProgress(helpMessage, "Looking for a safe route...");
     try {
         const route = await getJson(
             "/api/routes/nearest-camp?from=" + encodeURIComponent(helpFrom.value)
@@ -253,7 +298,7 @@ document.getElementById("help-form").addEventListener("submit", async function (
             )
         );
         if (!route.found) {
-            publicMap.setRoutes([]);
+            publicMap.clearSafeRoute();
             showMessage(
                 helpMessage,
                 "We found no open road to a camp with room. Move to high ground and call 1122.",
@@ -277,7 +322,18 @@ document.getElementById("help-form").addEventListener("submit", async function (
         if (route.roads > 0) {
             appendRoutePath(helpResult, route.path);
         }
-        publicMap.setRoutes([{path: route.path, kind: "safe"}]);
+        const here = helpLocation && helpLocation.areaId === helpFrom.value
+            ? helpLocation.point
+            : null;
+        publicMap.showSafeRoute(route.path, route.camp.id, here);
+        const showAll = addText(
+            helpResult, "button", "Show all camps again", "quiet-action"
+        );
+        showAll.type = "button";
+        showAll.addEventListener("click", function () {
+            helpResult.hidden = true;
+            publicMap.clearSafeRoute();
+        });
         if (window.innerWidth <= 850) {
             helpResult.scrollIntoView({block: "center"});
         }
@@ -306,21 +362,42 @@ function updateReportFields() {
 reportForm.addEventListener("change", updateReportFields);
 
 
+function setLocationShared(coords) {
+    sharedLocation = coords
+        ? {lat: coords.latitude, lng: coords.longitude}
+        : null;
+    locationButton.setAttribute("aria-pressed", String(Boolean(coords)));
+    locationButton.querySelector("span").textContent = coords
+        ? "Location added (press to remove)"
+        : "Use my location";
+}
+
+
 locationButton.addEventListener("click", async function () {
-    const label = locationButton.querySelector("span");
+    const message = document.getElementById("report-location-message");
     if (sharedLocation) {
-        sharedLocation = null;
-        locationButton.setAttribute("aria-pressed", "false");
-        label.textContent = "Add my location";
+        setLocationShared(null);
+        showProgress(message, "");
         return;
     }
+    showProgress(message, "Finding your location...");
     try {
         const coords = await askLocation();
-        sharedLocation = {lat: coords.latitude, lng: coords.longitude};
-        locationButton.setAttribute("aria-pressed", "true");
-        label.textContent = "Location added";
+        const nearest = nearestPlace(coords);
+        setLocationShared(coords);
+        const isRoad = reportForm.elements.kind.value === "ROAD_BLOCKED";
+        if (isRoad || !nearest) {
+            showMessage(message, "Your location will be sent with the report.", false);
+        } else if (nearest.distance <= coveredKm) {
+            chooseArea(reportArea, nearest.node.area_id);
+            showMessage(message, "Area set to " + nearest.node.name, false);
+        } else {
+            chooseArea(reportArea, notListedArea);
+            showProgress(message, farText(nearest) + " Type the name of your place.");
+            document.getElementById("report-place").focus();
+        }
     } catch (error) {
-        showMessage(reportMessage, error.message, true);
+        showMessage(message, error.message, true);
     }
 });
 
@@ -348,6 +425,7 @@ function saveCode(code) {
 async function trackReport(code) {
     const result = document.getElementById("track-result");
     result.hidden = true;
+    showProgress(trackMessage, "Checking...");
     try {
         const report = await getJson(
             "/api/reports/track/" + encodeURIComponent(code)
@@ -358,6 +436,7 @@ async function trackReport(code) {
         addText(result, "strong", code.toUpperCase());
         addText(result, "span", reportStatusText[report.status]);
         result.hidden = false;
+        result.scrollIntoView({block: "nearest"});
     } catch (error) {
         showMessage(trackMessage, error.message, true);
     }
@@ -405,6 +484,7 @@ reportForm.addEventListener("submit", async function (event) {
         report.lat = sharedLocation.lat;
         report.lng = sharedLocation.lng;
     }
+    showProgress(reportMessage, "Sending...");
     try {
         const data = await getJson("/api/reports", {
             method: "POST",

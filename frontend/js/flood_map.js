@@ -74,6 +74,8 @@ class FloodMap {
         this.shapeLayers = new Map();
         this.roadLayers = new Map();
         this.selectedAreaId = null;
+        this.camps = [];
+        this.destinationCampId = null;
         this.showsHistory = false;
         this.motion = !window.matchMedia(
             "(prefers-reduced-motion: reduce)"
@@ -82,6 +84,7 @@ class FloodMap {
             // One finger must keep scrolling the page, two fingers move the map.
             dragging: !L.Browser.mobile,
             scrollWheelZoom: false,
+            wheelPxPerZoomLevel: 120,
             minZoom: 4,
             zoomSnap: 0.5,
             maxZoom: 16,
@@ -91,10 +94,20 @@ class FloodMap {
         this.map.attributionControl.setPrefix(false);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
             maxZoom: 16,
+            // Tiles around the screen stay loaded, so dragging shows no gaps.
+            keepBuffer: 5,
+            updateWhenIdle: false,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         }).addTo(this.map);
-        this.map.on("click", () => this.map.scrollWheelZoom.enable());
-        this.map.on("mouseout", () => this.map.scrollWheelZoom.disable());
+        // The wheel scrolls the page until the map is pressed. Districts and
+        // roads swallow Leaflet's click, so this listens to the element.
+        element.addEventListener("pointerdown", () => {
+            this.map.scrollWheelZoom.enable();
+        }, true);
+        element.addEventListener("mouseleave", () => {
+            this.map.scrollWheelZoom.disable();
+        });
+        this.addViewButtons(element);
 
         let zIndex = 410;
         for (const name of ["districts", "roads", "routes", "places"]) {
@@ -109,6 +122,37 @@ class FloodMap {
         this.map.fitBounds(pakistanBounds);
         new ResizeObserver(() => this.map.invalidateSize()).observe(element);
         this.drawLegend();
+    }
+
+    addViewButtons(element) {
+        const control = L.control({position: "topright"});
+        control.onAdd = () => {
+            const bar = L.DomUtil.create("div", "leaflet-bar map-buttons");
+            const add = (icon, label, action) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.title = label;
+                button.setAttribute("aria-label", label);
+                button.appendChild(makeIcon(icon));
+                button.addEventListener("click", action);
+                bar.appendChild(button);
+            };
+            add("locate", "Show all of Pakistan", () => {
+                this.map.fitBounds(pakistanBounds, {animate: this.motion});
+            });
+            if (element.requestFullscreen) {
+                add("maximize", "Full screen map", () => {
+                    if (document.fullscreenElement) {
+                        document.exitFullscreen();
+                    } else {
+                        element.requestFullscreen();
+                    }
+                });
+            }
+            L.DomEvent.disableClickPropagation(bar);
+            return bar;
+        };
+        control.addTo(this.map);
     }
 
     // Tehsil dots would cover the whole country when zoomed out.
@@ -230,9 +274,13 @@ class FloodMap {
         this.drawLegend();
     }
 
-    focusArea(areaId) {
+    focusArea(areaId, keepView) {
         this.selectedAreaId = String(areaId);
         this.markSelectedArea();
+        // Somebody already looking closely should not be thrown elsewhere.
+        if (keepView && this.map.getZoom() >= 8) {
+            return;
+        }
         const node = this.areas.get(this.selectedAreaId);
         if (!node) {
             return;
@@ -343,8 +391,17 @@ class FloodMap {
     }
 
     setCamps(camps) {
+        this.camps = camps;
+        this.drawCamps();
+    }
+
+    // While a safe route is shown, only its camp stays on the map.
+    drawCamps() {
         this.campGroup.clearLayers();
-        for (const camp of camps) {
+        const shown = this.destinationCampId === null
+            ? this.camps
+            : this.camps.filter((camp) => camp.camp_id === this.destinationCampId);
+        for (const camp of shown) {
             const node = this.areas.get(String(camp.area_id));
             const point = node ? nodePoint(node) : null;
             if (!point) {
@@ -372,6 +429,85 @@ class FloodMap {
                 {className: "map-tooltip"}
             );
             marker.addTo(this.campGroup);
+            if (this.destinationCampId !== null) {
+                marker.unbindTooltip();
+                marker.bindTooltip(mapLabel(camp.name, ["Go here"]), {
+                    className: "map-tooltip",
+                    permanent: true,
+                    direction: "right",
+                    offset: [16, 0],
+                }).openTooltip();
+            }
+        }
+    }
+
+    // One route from where the person is to one camp. "here" is the phone's
+    // own point, when they shared it.
+    showSafeRoute(path, campId, here) {
+        this.destinationCampId = campId;
+        this.drawCamps();
+        this.routeGroup.clearLayers();
+        const start = nodePoint(this.areas.get(String(path[0].area_id)));
+        const end = nodePoint(
+            this.areas.get(String(path[path.length - 1].area_id))
+        );
+        const you = here || start;
+        if (!you || !end) {
+            return;
+        }
+        const points = this.routePoints(path);
+        this.drawRouteLine(points, "safe");
+        if (here && start) {
+            L.polyline([here, points[0] || start], {
+                pane: "routes",
+                interactive: false,
+                className: "map-route route-walk",
+            }).addTo(this.routeGroup);
+        }
+        L.marker(you, {
+            icon: L.divIcon({
+                className: "map-you",
+                html: makeIcon("user"),
+                iconSize: [30, 30],
+                iconAnchor: [15, 38],
+            }),
+            interactive: false,
+            keyboard: false,
+            zIndexOffset: 600,
+        }).bindTooltip(mapLabel("You are here", [path[0].name]), {
+            className: "map-tooltip",
+            permanent: true,
+            direction: "left",
+            offset: [-18, -24],
+        }).addTo(this.routeGroup);
+        this.map.fitBounds(L.latLngBounds([you, end, ...points]), {
+            animate: this.motion,
+            // Room for the two labels, so neither is cut off.
+            paddingTopLeft: [180, 80],
+            paddingBottomRight: [200, 50],
+            maxZoom: 12,
+        });
+    }
+
+    clearSafeRoute() {
+        if (this.destinationCampId !== null) {
+            this.destinationCampId = null;
+            this.routeGroup.clearLayers();
+            this.drawCamps();
+        }
+    }
+
+    drawRouteLine(points, kind) {
+        const classNames = ["route-" + kind];
+        if (kind !== "fewest") {
+            classNames.unshift("map-route-edge");
+        }
+        for (const className of classNames) {
+            L.polyline(points, {
+                pane: "routes",
+                interactive: false,
+                className: "map-route " + className,
+            }).addTo(this.routeGroup);
         }
     }
 
@@ -408,17 +544,7 @@ class FloodMap {
         const bounds = L.latLngBounds([]);
         for (const route of routes) {
             const points = this.routePoints(route.path);
-            const classNames = ["route-" + route.kind];
-            if (route.kind !== "fewest") {
-                classNames.unshift("map-route-edge");
-            }
-            for (const className of classNames) {
-                L.polyline(points, {
-                    pane: "routes",
-                    interactive: false,
-                    className: "map-route " + className,
-                }).addTo(this.routeGroup);
-            }
+            this.drawRouteLine(points, route.kind);
             const ends = [route.path[0], route.path[route.path.length - 1]];
             for (let index = 0; index < ends.length; index += 1) {
                 const point = nodePoint(
@@ -505,11 +631,11 @@ class FloodMap {
                 + "December 2026, not checked on the ground.";
             legend.appendChild(source);
         }
-        if (L.Browser.mobile) {
-            const hint = document.createElement("small");
-            hint.textContent = "Use two fingers to move the map.";
-            legend.appendChild(hint);
-        }
+        const hint = document.createElement("small");
+        hint.textContent = L.Browser.mobile
+            ? "Use two fingers to move the map."
+            : "Drag to move. Click the map once, then scroll to zoom.";
+        legend.appendChild(hint);
     }
 }
 

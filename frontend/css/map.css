@@ -39,13 +39,67 @@
     cursor: crosshair;
 }
 
-/* A quiet base map lets the status colours stand out. */
+/* A quiet base map lets the status colours stand out. Plain transparency,
+   because a colour filter on the whole layer makes dragging stutter. */
 .leaflet-tile-pane {
-    filter: saturate(0.5) brightness(1.04);
+    opacity: 0.72;
 }
 
 :root[data-theme="night"] .leaflet-tile-pane {
+    opacity: 1;
+}
+
+:root[data-theme="night"] .leaflet-tile {
     filter: invert(1) hue-rotate(180deg) saturate(0.5) brightness(0.9) contrast(0.85);
+}
+
+.map-buttons button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-card);
+    color: var(--color-primary);
+    cursor: pointer;
+}
+
+.map-buttons button:last-child {
+    border-bottom: 0;
+}
+
+.map-buttons button:hover {
+    background: var(--color-surface);
+}
+
+.flood-map:fullscreen {
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+}
+
+.route-walk {
+    stroke: var(--color-deep);
+    stroke-width: 4;
+    stroke-dasharray: 2 9;
+}
+
+:root[data-theme="night"] .route-walk {
+    stroke: var(--color-ink);
+}
+
+.map-you {
+    display: grid;
+    place-items: center;
+    border: 3px solid #FFFFFF;
+    border-radius: 50% 50% 50% 4px;
+    background: #1565C0;
+    box-shadow: 0 2px 8px rgba(8, 44, 69, 0.45);
+    color: #FFFFFF;
+    transform-origin: center;
 }
 
 .leaflet-container a {
